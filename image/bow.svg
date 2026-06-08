@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200">
+  <defs>
+    <linearGradient id="bowWood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6b3a16"/>
+      <stop offset="0.5" stop-color="#a8642a"/>
+      <stop offset="1" stop-color="#6b3a16"/>
+    </linearGradient>
+    <linearGradient id="shaftGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6d27a"/>
+      <stop offset="0.5" stop-color="#d9a441"/>
+      <stop offset="1" stop-color="#8a5a1c"/>
+    </linearGradient>
+    <linearGradient id="headSteel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8dde2"/>
+      <stop offset="0.5" stop-color="#8a9099"/>
+      <stop offset="1" stop-color="#3f4750"/>
+    </linearGradient>
+  </defs>
+
+  <g id="bow-and-arrow">
+
+    <g id="bow-body" fill="none" stroke="url(#bowWood)" stroke-width="6" stroke-linecap="round">
+      <path d="M 30,-78 Q 78,0 30,78"/>
+      <path d="M 30,-78 Q 76,0 30,78" stroke="#3a1d08" stroke-width="1.5" opacity="0.6"/>
+      <line x1="33" y1="-58" x2="40" y2="-54" stroke="#3a1d08" stroke-width="2"/>
+      <line x1="33" y1="58" x2="40" y2="54" stroke="#3a1d08" stroke-width="2"/>
+    </g>
+
+    <g id="string">
+      <polyline points="30,-78 -22,0 30,78" fill="none" stroke="#f4ead5" stroke-width="1.6" stroke-linejoin="miter"/>
+      <polyline points="30,-78 -22,0 30,78" fill="none" stroke="#ffffff" stroke-width="0.5" opacity="0.7"/>
+    </g>
+
+    <g id="grip">
+      <rect x="-7" y="-14" width="14" height="28" rx="3" fill="#5a3411"/>
+      <rect x="-6" y="-13" width="12" height="26" rx="2" fill="#8a5a1c"/>
+      <g stroke="#3a1d08" stroke-width="0.6" opacity="0.7">
+        <line x1="-6" y1="-10" x2="6" y2="-10"/>
+        <line x1="-6" y1="-6"  x2="6" y2="-6"/>
+        <line x1="-6" y1="-2"  x2="6" y2="-2"/>
+        <line x1="-6" y1="2"   x2="6" y2="2"/>
+        <line x1="-6" y1="6"   x2="6" y2="6"/>
+        <line x1="-6" y1="10"  x2="6" y2="10"/>
+      </g>
+      <rect x="-7" y="-14" width="14" height="2" fill="#d9a441"/>
+      <rect x="-7" y="12"  width="14" height="2" fill="#d9a441"/>
+    </g>
+
+    <g id="arrow">
+
+      <g id="fletching">
+        <path d="M -22,0 L -42,-7 L -34,0 L -42,7 Z" fill="#c0392b"/>
+        <path d="M -28,0 L -46,-6 L -38,0 L -46,6 Z" fill="#e74c3c"/>
+        <path d="M -34,0 L -50,-5 L -42,0 L -50,5 Z" fill="#f1c27a"/>
+        <line x1="-22" y1="0" x2="-50" y2="0" stroke="#5a3411" stroke-width="1"/>
+      </g>
+
+      <g id="nock">
+        <path d="M -22,-3 L -19,0 L -22,3 L -25,3 L -22,0 L -25,-3 Z" fill="#3a1d08"/>
+      </g>
+
+      <rect id="arrow-shaft" x="-22" y="-1.4" width="92" height="2.8" fill="url(#shaftGold)"/>
+      <rect x="-22" y="-1.4" width="92" height="0.8" fill="#fff5d0" opacity="0.6"/>
+
+      <g id="arrowhead">
+        <path d="M 70,-4.5 L 86,0 L 70,4.5 L 66,2.5 L 66,-2.5 Z" fill="url(#headSteel)" stroke="#2a3038" stroke-width="0.6" stroke-linejoin="round"/>
+        <path d="M 70,-4.5 L 86,0 L 70,4.5 Z" fill="none" stroke="#e8ecf1" stroke-width="0.4" opacity="0.8"/>
+        <line x1="66" y1="0" x2="86" y2="0" stroke="#2a3038" stroke-width="0.5" opacity="0.6"/>
+      </g>
+    </g>
+  </g>
+</svg>

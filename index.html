@@ -1,0 +1,3827 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>พลธนู รู้ภาษาไทย - ไตรยางศ์</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Kanit:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================
+ *  Custom fonts
+ * ========================================================== */
+@font-face{
+  font-family:"THSarabunNewBold";
+  src: url("image/THSarabunNewBold.ttf") format("truetype"),
+       url("image/THSarabunNewBold.woff2") format("woff2"),
+       url("image/THSarabunNewBold.woff") format("woff");
+  font-weight:700;
+  font-style:normal;
+  font-display:swap;
+}
+
+/* ============================================================
+ *  Design tokens — คงเดิมจาก game1 ตัวเก่า ห้ามแตะสี/ธีม
+ * ========================================================== */
+:root{
+  --bg-sky-1:#cfe9e3;
+  --bg-sky-2:#f5e7c8;
+  --bg-grass:#a7d49b;
+  --bg-grass-2:#86c47c;
+  --ink:#2b2118;
+  --ink-soft:#5b4a3b;
+  --paper:#fdf6e7;
+  --paper-edge:#e9dcbf;
+  --accent:#e26a4f;
+  --accent-2:#f3b13f;
+  --accent-3:#5aa6c4;
+  --accent-4:#7bb274;
+  --good:#3aa564;
+  --bad:#d8553f;
+  --shadow:0 12px 24px -12px rgba(43,33,24,.35), 0 2px 0 rgba(43,33,24,.06);
+  --shadow-lg:0 30px 60px -30px rgba(43,33,24,.45), 0 6px 0 rgba(43,33,24,.06);
+  --radius-card:22px;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+*{box-sizing:border-box}
+html,body{height:100%; margin:0}
+html,body{height:100dvh}
+body{
+  font-family:"Kanit","Noto Sans Thai",system-ui,sans-serif;
+  color:var(--ink);
+  background:radial-gradient(120% 80% at 50% 0%, var(--bg-sky-1) 0%, var(--bg-sky-2) 60%, #f9e5b8 100%);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:none;
+}
+
+/* ============================================================
+ *  Camera layer (อยู่ใต้สุด — z 0/1) — ใช้เมื่อเปิดกล้อง
+ * ========================================================== */
+#cameraMirror{
+  position:fixed; inset:0;
+  width:100vw; width:100dvw;
+  height:100vh; height:100dvh;
+  object-fit:cover;
+  transform:scaleX(-1);
+  z-index:0;
+  display:none;
+  background:#000;
+  pointer-events:none;
+}
+#camCanvas{
+  position:fixed; inset:0;
+  width:100vw; width:100dvw;
+  height:100vh; height:100dvh;
+  z-index:1;
+  pointer-events:none;
+  display:none;
+}
+/* คันธนูในโหมดกล้อง — วาด SVG เกาะมือเล็ง */
+#camBow{
+  position:fixed;
+  left:0; top:0;
+  width:160px; height:160px;
+  pointer-events:none;
+  z-index:4;
+  display:none;
+  overflow:visible;
+  /* transform จะถูกเซ็ตด้วย JS — anchor ที่กึ่งกลาง = ตำแหน่งมือ */
+  transform-origin:50% 50%;
+  transition:opacity .15s ease;
+}
+#camBow.show{ display:block; }
+#camBow.hidden-bow{ opacity:0; }
+/* ภาพธนู (bow1/bow2.png) — เต็มกล่อง grip อยู่กึ่งกลาง */
+#camBow .bow-frame{
+  position:absolute; left:0; top:0;
+  width:100%; height:100%;
+  object-fit:contain;
+  user-select:none;
+  -webkit-user-drag:none;
+  pointer-events:none;
+}
+/* ลูกธนู SVG ทับบนภาพธนู — viewBox -100..100 จุด (0,0) = กึ่งกลาง = grip */
+#camBow .cam-bow-arrow{
+  position:absolute; left:0; top:0;
+  width:100%; height:100%;
+  overflow:visible;
+  pointer-events:none;
+  transition:opacity .15s ease;
+}
+/* ตอนยิง: ซ่อนลูกธนูที่อยู่บนคันธนู (ลูกธนูจริงจะถูก append ไปยังจอแยกต่างหาก) */
+#camBow.firing .cam-bow-arrow{ opacity:0; }
+
+/* Warning เมื่อผู้เล่นข้ามเส้นแบ่งโซน */
+#zoneWarning{
+  position:fixed;
+  left:50%; top:50%;
+  transform:translate(-50%, -50%);
+  z-index:58;
+  background:rgba(214,90,60,.92);
+  color:#fff;
+  border-radius:18px;
+  padding:18px 26px;
+  display:none;
+  text-align:center;
+  pointer-events:none;
+  box-shadow:0 14px 30px -10px rgba(0,0,0,.6);
+  animation:zwPulse 1.8s ease-in-out infinite;
+}
+#zoneWarning.show{ display:block; }
+#zoneWarning .zwIcon{ font-size:36px; line-height:1; margin-bottom:6px; }
+#zoneWarning .zwText{
+  font-family:"Kanit",sans-serif;
+  font-weight:700; font-size:18px; letter-spacing:.02em;
+}
+@keyframes zwPulse{
+  0%,100%{ box-shadow:0 14px 30px -10px rgba(0,0,0,.6), 0 0 0 0 rgba(214,90,60,.5); }
+  50%   { box-shadow:0 14px 30px -10px rgba(0,0,0,.6), 0 0 0 18px rgba(214,90,60,0); }
+}
+/* ฟิลเตอร์สีแดงเต็มจอเมื่อเข้าใกล้เป้า — กล่องคำเตือนอยู่หน้า */
+body.zone-warn::after{
+  content:"";
+  position:fixed; inset:0;
+  background:radial-gradient(120% 80% at 50% 50%, rgba(214,40,30,.35), rgba(180,20,10,.55));
+  pointer-events:none;
+  z-index:57;          /* ต่ำกว่า #zoneWarning (58) → คำเตือนยังโผล่ */
+  animation:zoneFlash 1s ease-in-out infinite;
+}
+@keyframes zoneFlash{
+  0%,100% { opacity:0.55; }
+  50%     { opacity:0.85; }
+}
+/* หลังจบเกม — ซ่อนทุก element ของเกมบนจอ (สรุปคะแนนยังเห็น overlay ทับ) */
+body.game-ended .hud,
+body.game-ended .archer,
+body.game-ended .targets,
+body.game-ended .question,
+body.game-ended #camBow,
+body.game-ended #cdRing,
+body.game-ended .cooldown,
+body.game-ended .footer-hint,
+body.game-ended #zoneWarning{
+  display:none !important;
+}
+/* canvas ก็เคลียร์ — ไม่แสดงเส้นเล็ง */
+body.game-ended #aimCanvas{ visibility:hidden; }
+
+body.cam-on{ background:transparent; }
+/* โหมดกล้อง = ภาพคนจริงเต็มจอ: ซ่อนนักธนูการ์ตูน + ฉากหลัง + พื้นหลังเกมที่ #app */
+body.cam-on #app{
+  background-image:none !important;
+  background:transparent !important;
+}
+body.cam-on .scene-bg{ display:none; }
+body.cam-on .archer{ display:none; }
+/* เป้ายังอยู่ ให้ลอยอยู่บนภาพกล้อง */
+body.cam-on .target .label{background:transparent;}
+/* HUD/ปุ่ม/banner — เพิ่มเงาให้อ่านง่ายบนพื้นกล้อง */
+body.cam-on .hud .pill,
+body.cam-on .question,
+body.cam-on .iconbtn,
+body.cam-on .footer-hint{
+  box-shadow:0 6px 18px -6px rgba(0,0,0,.55), 0 2px 0 rgba(0,0,0,.2);
+}
+/* กันคลิกทะลุ overlay ที่ยังไม่ show */
+.overlay:not(.show){ pointer-events:none; }
+
+/* ============================================================
+ *  App shell
+ * ========================================================== */
+#app{
+  position:fixed; inset:0;
+  display:flex; flex-direction:column;
+  padding-top:var(--safe-top);
+  padding-bottom:var(--safe-bot);
+  padding-left:var(--safe-left);
+  padding-right:var(--safe-right);
+  z-index:5;
+}
+
+/* Decorative scene background */
+.scene-bg{ position:absolute; inset:0; pointer-events:none; z-index:0; transition:opacity .3s ease; }
+.scene-bg .sun{
+  position:absolute; top:6%; left:50%;
+  width:140px; height:140px; border-radius:50%;
+  transform:translateX(-50%);
+  background:radial-gradient(circle at 50% 50%, #ffe39a 0%, #ffd06a 60%, rgba(255,208,106,0) 70%);
+  filter:blur(2px); opacity:.9;
+}
+.scene-bg .cloud{
+  position:absolute; height:34px; border-radius:30px;
+  background:#fff; opacity:.85;
+  box-shadow:inset 0 -6px 0 rgba(43,33,24,.04);
+}
+.scene-bg .cloud::before,
+.scene-bg .cloud::after{ content:""; position:absolute; background:inherit; border-radius:50%; }
+.scene-bg .cloud::before{ width:30px; height:30px; left:14px; top:-12px; }
+.scene-bg .cloud::after{ width:42px; height:42px; right:18px; top:-18px; }
+.scene-bg .ground{
+  position:absolute; left:0; right:0; bottom:0;
+  height:32%;
+  background:linear-gradient(to bottom, var(--bg-grass) 0%, var(--bg-grass-2) 100%);
+  border-top:3px dashed rgba(255,255,255,.45);
+}
+.scene-bg .ground::before{
+  content:""; position:absolute; left:0; right:0; top:-12px; height:18px;
+  background-image:
+    radial-gradient(circle at 4% 100%, var(--bg-grass-2) 8px, transparent 9px),
+    radial-gradient(circle at 13% 100%, var(--bg-grass-2) 6px, transparent 7px),
+    radial-gradient(circle at 22% 100%, var(--bg-grass-2) 9px, transparent 10px),
+    radial-gradient(circle at 33% 100%, var(--bg-grass-2) 7px, transparent 8px),
+    radial-gradient(circle at 44% 100%, var(--bg-grass-2) 8px, transparent 9px),
+    radial-gradient(circle at 56% 100%, var(--bg-grass-2) 6px, transparent 7px),
+    radial-gradient(circle at 67% 100%, var(--bg-grass-2) 10px, transparent 11px),
+    radial-gradient(circle at 78% 100%, var(--bg-grass-2) 7px, transparent 8px),
+    radial-gradient(circle at 88% 100%, var(--bg-grass-2) 8px, transparent 9px),
+    radial-gradient(circle at 96% 100%, var(--bg-grass-2) 6px, transparent 7px);
+}
+
+/* ============================================================
+ *  HUD
+ * ========================================================== */
+.hud{
+  position:relative; z-index:5;
+  display:flex; align-items:center; gap:clamp(6px, 1.4vw, 14px);
+  padding:clamp(8px, 1.6vw, 16px) clamp(10px, 2vw, 22px);
+  flex-wrap:nowrap;
+  min-height:0;
+}
+.hud .pill{
+  display:inline-flex; align-items:center; gap:clamp(8px, 1.2vw, 12px);
+  background:var(--paper);
+  border:2px solid var(--paper-edge);
+  border-radius:999px;
+  padding:clamp(8px, 1.2vw, 12px) clamp(14px, 2vw, 20px);
+  box-shadow:var(--shadow);
+  font-weight:700;
+  color:var(--ink);
+  white-space:nowrap;
+}
+.hud .pill .ico{
+  width:clamp(28px, 3.4vw, 36px); height:clamp(28px, 3.4vw, 36px);
+  display:inline-grid; place-items:center;
+  border-radius:50%;
+  font-size:clamp(16px, 2vw, 22px);
+}
+.hud .pill.score .ico{ background:#fff2c2; }
+.hud .pill.timer .ico{ background:#cfe9e3; }
+.hud .pill.streak .ico{ background:#ffd2d0; }
+.hud .pill.hurt{
+  animation:hurtPulse .5s ease;
+}
+@keyframes hurtPulse{
+  0%   { transform:scale(1); background:var(--paper); }
+  20%  { transform:scale(1.18); background:#ffd2d0; border-color:var(--bad); }
+  60%  { transform:scale(.96); background:#ffe2e0; }
+  100% { transform:scale(1); background:var(--paper); }
+}
+.hud .spacer{ flex:1; min-width:0; }
+.hud .value{
+  font-weight:800;
+  font-size:clamp(22px, 2.8vw, 30px);    /* ใหญ่ขึ้นจาก 15-20 → 22-30 */
+  line-height:1;
+}
+
+.iconbtn{
+  appearance:none; border:2px solid var(--paper-edge);
+  background:var(--paper); color:var(--ink);
+  width:clamp(38px, 4.4vw, 44px); height:clamp(38px, 4.4vw, 44px);
+  border-radius:14px;
+  display:inline-grid; place-items:center;
+  cursor:pointer; box-shadow:var(--shadow);
+  transition:transform .12s ease, box-shadow .12s ease, background .12s ease;
+  flex-shrink:0;
+}
+.iconbtn:hover{ transform:translateY(-1px); }
+.iconbtn:active{ transform:translateY(1px); box-shadow:0 4px 10px -6px rgba(43,33,24,.4); }
+.iconbtn.on{ background:#fff6f1; border-color:var(--accent); color:var(--accent); }
+
+/* ============================================================
+ *  Question bubble — ลอยอยู่บนหัวนักธนู (โหมดปกติ) / บนหัวคน (โหมดกล้อง)
+ * ========================================================== */
+.question{
+  position:fixed;
+  left:50%; top:140px;
+  transform:translate(-50%, -100%);
+  z-index:6;
+  background:var(--paper);
+  border:2px solid var(--paper-edge);
+  border-radius:20px;
+  /* padding-bottom มากขึ้นอีก เผื่อหางตัวอักษรไทย */
+  padding:clamp(9.6px, 1.44vh, 14.4px) clamp(16px, 2.6vw, 24px) clamp(22px, 3.2vh, 32px);
+  box-shadow:0 12px 28px -12px rgba(43,33,24,.45), 0 4px 0 rgba(43,33,24,.06);
+  pointer-events:none;
+  white-space:nowrap;
+  transition:opacity .25s ease;
+  will-change:transform, left, top;
+  /* ความกว้างขั้นต่ำ ≥ ความสูงประมาณการ (font 42-78 + line-height 1.15 + padding) */
+  min-width:clamp(80px, 12vw, 130px);
+  aspect-ratio:auto;
+  box-sizing:border-box;
+}
+/* หางลูกโป่งคำพูด (แง่งชี้ลง) ถูกตัดออก — เหลือเฉพาะกล่องสี่เหลี่ยมมุมมน */
+.question::after{ display:none; }
+.question .qword{
+  font-family:"THSarabunNewBold","Fraunces","Kanit",serif;
+  font-weight:700;
+  font-size:clamp(42px, 7.5vw, 78px);
+  line-height:1.15;                              /* เพิ่มจาก 1 → 1.15 เผื่อหางตัวอักษรไทย */
+  color:var(--ink); letter-spacing:-.01em;
+  text-align:center;
+}
+.question.hidden{ opacity:0; }
+
+/* ────────────────────────────────────────────────────────────
+ * โหมดข้อความยาว — สำหรับด่านระดับภาษาที่โจทย์เป็น "ประโยค"
+ * - .qword: ลด font + อนุญาตหลายบรรทัด + กำหนด max-width
+ * - .target .label: ลด font ของ label "ไม่เป็นทางการ"/"กึ่งทางการ" ฯลฯ
+ * ──────────────────────────────────────────────────────────── */
+body.topic-mode-text .question{
+  white-space:normal;
+  max-width:min(80vw, 720px);
+  padding:clamp(8px, 1.4vh, 14px) clamp(14px, 2.4vw, 22px) clamp(14px, 2.2vh, 22px);
+}
+body.topic-mode-text .question .qword{
+  font-family:"THSarabunNewBold","Kanit","Noto Sans Thai",sans-serif;
+  font-weight:700;
+  /* ลด font ลงจาก 42-78 → 22-36 เพื่อให้ประโยคพอดี */
+  font-size:clamp(22px, 3.4vw, 36px);
+  line-height:1.3;
+  white-space:normal;
+  word-break:break-word;
+}
+body.topic-mode-text .target .label{
+  font-size:clamp(26px, 3vw, 40px);
+  white-space:nowrap;
+}
+
+/* ============================================================
+ *  Play field
+ * ========================================================== */
+.field{
+  position:relative; z-index:2;
+  flex:1; min-height:0;
+  overflow:hidden;
+}
+
+/* Archer */
+.archer{
+  position:absolute;
+  left:clamp(30px, 10.5vw, 165px);
+  top:50%;
+  transform:translateY(-50%);
+  width:clamp(140px, 16vw, 220px);
+  height:clamp(190px, 22vw, 300px);
+  z-index:3;
+  pointer-events:none;
+}
+.archer svg{ width:100%; height:100%; overflow:visible; }
+.archer .bow{ transform-origin:173px 132px; transition:transform .15s ease; }
+.archer .arrow-nocked{ transition:transform .08s ease, opacity .15s ease; }
+
+/* Targets column */
+.targets{
+  position:absolute;
+  right:clamp(12px, 5vw, 100px);
+  top:0; bottom:0;
+  width:clamp(140px, 21vw, 258px);              /* -10% จาก 156/23/286 */
+  display:flex; flex-direction:column;
+  justify-content:space-around; align-items:center;
+  padding:clamp(36px, 5vh, 48px) 0 clamp(36px, 5vh, 48px);
+  gap:clamp(6px, 1.2vh, 14px);
+  z-index:2;
+}
+.target{
+  position:relative;
+  /* -10% จาก 125/21/220 และ 25vh */
+  width:min(clamp(112px, 19vw, 198px), 22.5vh);
+  aspect-ratio:1/1;
+  border-radius:50%;
+  display:flex; flex-direction:column; align-items:center;
+  cursor:default;
+  animation:bob 3.2s ease-in-out infinite;
+  transition:transform .2s ease;
+  will-change:transform;
+  flex-shrink:0;
+}
+.target:nth-child(2){ animation-delay:-1.1s; }
+.target:nth-child(3){ animation-delay:-2.2s; }
+@keyframes bob{
+  0%,100%{ transform:translateY(0) rotate(-1.5deg); }
+  50%   { transform:translateY(-8px) rotate(1.5deg); }
+}
+.target .rings{
+  position:absolute; inset:0; border-radius:50%;
+  z-index:1;
+  background:radial-gradient(circle at 50% 50%,
+    #fff 0 42%,
+    var(--accent) 42% 70%,
+    #fff 70% 100%);
+  box-shadow:
+    0 12px 0 -4px rgba(43,33,24,.18),
+    0 18px 32px -14px rgba(43,33,24,.45),
+    inset 0 0 0 3px #fff,
+    inset 0 0 0 4px rgba(43,33,24,.12);
+}
+/* label อยู่กลางเป้า — ไม่มีกรอบ ไม่มีพื้น (ตัวอักษรลอยอย่างเดียว) */
+.target .label{
+  position:absolute; z-index:3;
+  left:50%; top:50%;
+  transform:translate(-50%, -50%);
+  background:transparent;
+  border:none;
+  padding:0;
+  font-family:"Fraunces","Kanit",serif;
+  font-weight:800;
+  font-size:clamp(34px, 3.8vw, 54px);
+  color:var(--ink);
+  text-shadow:
+    0 2px 0 #fff,
+    0 -2px 0 #fff,
+    2px 0 0 #fff,
+    -2px 0 0 #fff,
+    2px 2px 0 #fff,
+    -2px 2px 0 #fff,
+    2px -2px 0 #fff,
+    -2px -2px 0 #fff,
+    0 4px 8px rgba(43,33,24,.45);
+  white-space:nowrap;
+  pointer-events:none;
+  letter-spacing:.01em;
+}
+/* ขาตั้งสามขาเฉียง — ห่างกันขึ้น (มุม ±22°) */
+.target::before,
+.target::after{
+  content:"";
+  position:absolute;
+  left:50%; bottom:-30%;
+  width:8px; height:46%;
+  background:linear-gradient(to bottom, #8a6a4a, #5e4731);
+  border-radius:4px;
+  z-index:0;
+  transform-origin:top center;
+  box-shadow:inset -2px 0 0 rgba(0,0,0,.18);
+}
+.target::before{
+  transform:translateX(-50%) rotate(-22deg);
+}
+.target::after{
+  transform:translateX(-50%) rotate(22deg);
+}
+.target.correct-flash .rings{
+  animation:correctPop .6s ease;
+  box-shadow:
+    0 0 0 8px rgba(58,165,100,.25),
+    0 18px 32px -14px rgba(43,33,24,.45),
+    inset 0 0 0 4px #fff;
+}
+.target.wrong-flash .rings{ animation:wrongShake .5s ease; }
+@keyframes correctPop{
+  0%{ transform:scale(1); } 40%{ transform:scale(1.15); } 100%{ transform:scale(1); }
+}
+@keyframes wrongShake{
+  0%,100%{ transform:translateX(0) rotate(0); }
+  20%{ transform:translateX(-8px) rotate(-3deg); }
+  40%{ transform:translateX(8px) rotate(3deg); }
+  60%{ transform:translateX(-6px) rotate(-2deg); }
+  80%{ transform:translateX(6px) rotate(2deg); }
+}
+
+/* Aim guide */
+#aimCanvas{
+  position:absolute; inset:0;
+  width:100%; height:100%;
+  pointer-events:none;
+  z-index:2;
+}
+
+/* Arrows in-flight */
+.arrow{
+  position:absolute;
+  width:90px; height:14px;
+  transform-origin:4px 50%;
+  pointer-events:none;
+  z-index:4;
+}
+.arrow.big{
+  width:160px; height:22px;        /* โหมดกล้อง — ใหญ่ขึ้นเพื่อให้สังเกตเห็นบนภาพคนจริง */
+  transform-origin:8px 50%;
+  filter:drop-shadow(0 4px 8px rgba(0,0,0,.45));
+}
+.arrow svg{ width:100%; height:100%; display:block; overflow:visible; }
+
+/* Floating texts */
+.floater{
+  position:absolute;
+  pointer-events:none;
+  font-family:"Fraunces","Kanit",serif;
+  font-weight:800;
+  font-size:clamp(28px, 4.4vw, 42px);
+  letter-spacing:-.02em;
+  text-shadow:0 4px 0 rgba(43,33,24,.15);
+  animation:floatUp 1.1s ease forwards;
+  z-index:6;
+}
+.floater.good{ color:var(--good); }
+.floater.bad{ color:var(--bad); }
+@keyframes floatUp{
+  0%{ transform:translate(-50%, 0) scale(.6); opacity:0; }
+  20%{ transform:translate(-50%,-10px) scale(1.1); opacity:1; }
+  100%{ transform:translate(-50%,-80px) scale(1); opacity:0; }
+}
+.spark{
+  position:absolute;
+  width:14px; height:14px;
+  background:var(--accent-2);
+  border-radius:3px;
+  pointer-events:none;
+  animation:sparkOut .8s ease forwards;
+  z-index:6;
+}
+@keyframes sparkOut{
+  0%{ transform:translate(0,0) scale(1) rotate(0); opacity:1; }
+  100%{ transform:translate(var(--dx),var(--dy)) scale(.2) rotate(360deg); opacity:0; }
+}
+
+/* Footer hint */
+.footer-hint{
+  position:absolute;
+  left:50%; bottom:calc(14px + var(--safe-bot));
+  transform:translateX(-50%);
+  z-index:3;
+  background:rgba(253,246,231,.85);
+  backdrop-filter:blur(4px);
+  border:2px dashed var(--paper-edge);
+  border-radius:999px;
+  padding:8px 18px;
+  font-size:clamp(12px, 1.3vw, 14px); color:var(--ink-soft); font-weight:500;
+  pointer-events:none;
+  opacity:0; transition:opacity .25s ease;
+  text-align:center;
+  max-width:92vw;
+}
+.footer-hint.show{ opacity:1; }
+
+/* Cooldown ring — แสดงเฉพาะตอนยิงเสร็จและกำลังเตรียมยิงครั้งต่อไป */
+.cooldown{
+  display:none !important;       /* ซ่อนวงรีโหลดการยิงในโหมดปกติ */
+  position:absolute;
+  width:64px; height:64px;
+  pointer-events:none;
+  z-index:4;
+  transform:translate(-50%,-50%);
+  opacity:0;
+  transition:opacity .2s ease;
+}
+.cooldown.show{ opacity:1; }
+.cooldown svg{ transform:rotate(-90deg); }
+.cooldown circle.bg{ fill:none; stroke:rgba(43,33,24,.12); stroke-width:5; }
+.cooldown circle.fg{ fill:none; stroke:var(--accent); stroke-width:5; stroke-linecap:round; }
+
+/* ============================================================
+ *  Overlays / Modals
+ * ========================================================== */
+.overlay{
+  position:fixed; inset:0;
+  background:radial-gradient(120% 80% at 50% 0%, rgba(207,233,227,.85), rgba(245,231,200,.92) 60%, rgba(249,229,184,.95));
+  backdrop-filter:blur(6px);
+  display:none; align-items:center; justify-content:center;
+  padding:max(16px, var(--safe-top)) 16px max(16px, var(--safe-bot));
+  overflow:hidden;
+}
+.overlay.show{ display:flex; }
+
+/* splash + menu: พื้นหลัง bg.png ล้วนๆ ไม่ทับด้วย gradient หรือ blur */
+#splashOverlay,
+#menuOverlay{
+  backdrop-filter:none;
+}
+
+/* menuOverlay — ใช้พื้นหลัง bg.png ตรงๆ ไม่มี filter ทับ */
+#menuOverlay{
+  background:url("image/bg.png") center/cover no-repeat;
+}
+
+#splashOverlay{ z-index:48; }
+#menuOverlay{ z-index:50; }
+#pauseOverlay{ z-index:55; }
+#endOverlay{ z-index:55; }
+#preloadOverlay{ z-index:60; background:rgba(245,231,200,.96); }
+#guideOverlay{ z-index:65; }
+#countdownOverlay{
+  z-index:70;
+  /* ฟิลเตอร์โปร่งแสงสีดำเข้ม + blur แรง บังเกมด้านหลังให้มัวมาก */
+  background:rgba(20,15,10,.55);
+  backdrop-filter:blur(20px) saturate(0.7);
+  -webkit-backdrop-filter:blur(20px) saturate(0.7);
+}
+
+/* ============================================================
+ *  Guide overlay (หน้าวิธีเล่นโหมดกล้อง — โชว์ก่อนนับถอยหลัง)
+ * ========================================================== */
+#guideOverlay{
+  /* ฟิลเตอร์โปร่งแสงเบลอแรง — เห็น bg ของด่านมัวๆ ทางด้านหลัง */
+  background:rgba(20,15,10,.55);
+  backdrop-filter:blur(20px) saturate(0.7);
+  -webkit-backdrop-filter:blur(20px) saturate(0.7);
+  align-items:center; justify-content:center;
+  padding:max(12px, var(--safe-top)) 12px max(12px, var(--safe-bot));
+}
+#guideOverlay .guide-wrap{
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:clamp(12px, 2.4vh, 24px);
+  width:min(96vw, 960px);
+  max-height:calc(100dvh - max(24px, calc(var(--safe-top) + var(--safe-bot))));
+}
+#guideOverlay .guide-title{
+  font-family:"Fraunces","Kanit",serif;
+  font-weight:800;
+  font-size:clamp(20px, 3.4vw, 36px);
+  color:var(--ink);
+  margin:0;
+  text-align:center;
+  text-shadow:0 2px 0 #fff, 0 4px 18px rgba(43,33,24,.18);
+  letter-spacing:-.01em;
+}
+#guideOverlay .guide-img{
+  width:min(86vw, 720px);
+  max-height:55dvh;
+  height:auto;
+  object-fit:contain;
+  filter:drop-shadow(0 14px 24px rgba(43,33,24,.25));
+  animation:guidePop .5s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes guidePop{
+  0%   { transform:translateY(15px) scale(.92); opacity:0; }
+  100% { transform:translateY(0) scale(1); opacity:1; }
+}
+#guideOverlay .guide-actions{
+  display:flex; gap:clamp(10px, 1.6vw, 18px);
+  flex-wrap:wrap; justify-content:center;
+}
+#guideOverlay .btn{
+  font-size:clamp(16px, 2vw, 22px);
+  padding:clamp(12px, 1.6vh, 16px) clamp(24px, 3.5vw, 36px);
+  border-radius:999px;
+}
+/* ปุ่มกล้องแบบไอคอนล้วน (ทรงกลม) */
+#guideOverlay .btn-cam-icon{
+  padding:0;
+  width:clamp(52px, 6vw, 64px);
+  height:clamp(52px, 6vw, 64px);
+  display:inline-flex; align-items:center; justify-content:center;
+  border-radius:50%;
+}
+#guideOverlay .btn-cam-icon svg{
+  width:clamp(24px, 3vw, 30px);
+  height:clamp(24px, 3vw, 30px);
+}
+/* ปุ่มกล้องเมื่อเปิดอยู่ — เปลี่ยนสี indicator */
+#guideOverlay .btn.cam-on{
+  background:linear-gradient(180deg, #7bb274 0%, #5a8c54 100%);
+  color:#fff;
+  box-shadow:0 6px 0 #3f6b3a, 0 14px 24px -10px rgba(43,33,24,.4);
+}
+#guideOverlay .btn.cam-on:active{
+  box-shadow:0 3px 0 #3f6b3a, 0 8px 14px -10px rgba(43,33,24,.4);
+}
+
+/* จอเตี้ย → ลด image */
+@media (max-height:520px){
+  #guideOverlay .guide-img{ max-height:42dvh; }
+  #guideOverlay .guide-title{ font-size:clamp(16px, 2.6vw, 24px); }
+  #guideOverlay .btn{ font-size:14px; padding:10px 22px; }
+}
+
+/* ============================================================
+ *  Splash (หน้าแรกสุดเมื่อเปิดเกม) — banner + ปุ่มเข้าสู่เกม
+ *  ใช้พื้นหลัง bg.png — ไม่เลื่อน — สเกลตามจอจริง
+ * ========================================================== */
+#splashOverlay{
+  background:url("image/bg.png") center/cover no-repeat;
+  align-items:center; justify-content:center;
+  overflow:hidden;
+  padding:max(12px, var(--safe-top)) 12px max(12px, var(--safe-bot));
+}
+/* ────────────────────────────────────────────────────────────
+ * Splash loading filter — เบลอทั้งหน้าก่อนรูป (bg.png + banner.png) โหลดเสร็จ
+ *   .loading: blur ทุกอย่างใน splash + พื้นหลังสีเรียบเพื่อกันเห็นช่องว่างเปล่า
+ *   พอถอด .loading ออก: blur fade ออกในเวลา ~600ms
+ * ──────────────────────────────────────────────────────────── */
+#splashOverlay.loading{
+  background:var(--bg-sky-2);    /* สีพื้นเรียบๆ ก่อน bg.png มา ไม่ให้เห็นจอเปล่าๆ */
+}
+#splashOverlay.loading::before{
+  content:"";
+  position:absolute; inset:0;
+  background:url("image/bg.png") center/cover no-repeat;
+  filter:blur(28px) saturate(0.85);
+  transform:scale(1.1);          /* ขยายนิดเพื่อกันขอบเบลอ */
+  opacity:0;                     /* เริ่มที่ 0 — เด่นขึ้นเมื่อ bg โหลดเสร็จ */
+  transition:opacity .5s ease;
+  pointer-events:none;
+  z-index:0;
+}
+#splashOverlay.loading.bg-ready::before{ opacity:1; }
+#splashOverlay .splash-wrap{ position:relative; z-index:1; }
+/* ตอน loading: ซ่อน splash-wrap (banner + ปุ่ม) เพื่อรอภาพโหลด */
+#splashOverlay.loading .splash-wrap{
+  opacity:0;
+  filter:blur(12px);
+  transition:opacity .6s ease, filter .6s ease;
+}
+/* เมื่อไม่ loading แล้ว: fade เข้า */
+#splashOverlay:not(.loading) .splash-wrap{
+  opacity:1;
+  filter:blur(0);
+  transition:opacity .6s ease, filter .6s ease;
+}
+
+#splashOverlay .splash-wrap{
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:clamp(16px, 3.5vh, 36px);
+  width:min(96vw, 1100px);
+  max-height:calc(100dvh - max(24px, calc(var(--safe-top) + var(--safe-bot))));
+}
+#splashOverlay .splash-banner{
+  width:min(100vw, 1476px);          /* 1.5x จาก 984px */
+  max-height:108dvh;                 /* 1.5x จาก 72dvh — ปล่อยให้เกินจอเล็กน้อยได้ */
+  height:auto;
+  object-fit:contain;
+  filter:drop-shadow(0 18px 30px rgba(43,33,24,.3));
+  animation:splashPop .6s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes splashPop{
+  0%   { transform:translateY(20px) scale(.88); opacity:0; }
+  100% { transform:translateY(0) scale(1); opacity:1; }
+}
+#splashOverlay .splash-enter{
+  appearance:none; border:none; cursor:pointer;
+  font-family:"Kanit","Noto Sans Thai",sans-serif;
+  font-weight:800;
+  font-size:clamp(18px, 2.6vw, 30px);
+  padding:clamp(14px, 1.8vh, 20px) clamp(36px, 5vw, 64px);
+  border-radius:999px;
+  color:#fff;
+  background:linear-gradient(180deg, #f3b13f 0%, var(--accent) 100%);
+  box-shadow:
+    0 8px 0 #b8513c,
+    0 18px 32px -10px rgba(43,33,24,.5),
+    inset 0 2px 0 rgba(255,255,255,.4);
+  letter-spacing:.04em;
+  transition:transform .12s ease, box-shadow .12s ease;
+  animation:splashBtnIn .8s .2s cubic-bezier(.34,1.56,.64,1) both, splashBtnPulse 2.4s 1.2s ease-in-out infinite;
+}
+#splashOverlay .splash-enter:hover{ transform:translateY(-2px); }
+#splashOverlay .splash-enter:active{
+  transform:translateY(4px);
+  box-shadow:
+    0 4px 0 #b8513c,
+    0 10px 18px -10px rgba(43,33,24,.5),
+    inset 0 2px 0 rgba(255,255,255,.3);
+}
+@keyframes splashBtnIn{
+  0%   { transform:translateY(30px) scale(.7); opacity:0; }
+  100% { transform:translateY(0) scale(1); opacity:1; }
+}
+@keyframes splashBtnPulse{
+  0%,100% { transform:scale(1); }
+  50%     { transform:scale(1.04); }
+}
+/* ห้ามเลื่อนหน้า splash (เลขศูนย์ scroll ทุก scenario) */
+body.no-scroll{ overflow:hidden; }
+
+/* ============================================================
+ *  พื้นหลังเกม — รูปจาก /image/
+ *  - splash + menu: bg.png (จัดการในแต่ละ overlay)
+ *  - ขณะเล่น: สุ่ม bg1-4.png (ใส่ผ่าน inline style #app)
+ * ========================================================== */
+#app{
+  background-size:cover;
+  background-position:center center;
+  background-repeat:no-repeat;
+  transition:background-image .3s ease;
+}
+body.in-game .scene-bg{ display:none; }      /* ซ่อน sun/cloud/ground เมื่อเป็นรูปจริง */
+
+.modal{
+  background:var(--paper);
+  border:2px solid var(--paper-edge);
+  border-radius:28px;
+  box-shadow:var(--shadow-lg);
+  padding:clamp(20px, 4vw, 34px) clamp(22px, 4vw, 38px) clamp(20px, 3vw, 30px);
+  width:min(560px, 92vw);
+  max-height:calc(100dvh - max(32px, calc(var(--safe-top) + var(--safe-bot))));
+  overflow-y:auto;
+  text-align:center;
+  position:relative;
+}
+
+/* ล็อกหน้าต่างเลือกด่าน + หน้า pause + หน้าสรุปคะแนน ไม่ให้เลื่อนสกรอ */
+#menuOverlay .modal,
+#pauseOverlay .modal,
+#endOverlay .modal{
+  overflow:hidden;
+}
+
+/* ============================================================
+ *  Menu modal — โปร่งใส ไม่มีกรอบสี่เหลี่ยม (วางบน bg.png ตรงๆ)
+ *  ขยายขนาดทุกอย่าง สเกลตามจอจริง ไม่ล้น
+ * ========================================================== */
+/* menuOverlay = flex column, banner อยู่ด้านบน modal อยู่ใต้ */
+#menuOverlay{
+  flex-direction:column;
+  gap:clamp(10px, 2vh, 24px);
+}
+#menuOverlay .modal{
+  width:min(720px, 94vw);
+  max-height:calc(100dvh - max(20px, calc(var(--safe-top) + var(--safe-bot))));
+  padding:clamp(16px, 2.4vh, 28px) clamp(20px, 3.5vw, 36px) clamp(16px, 2.4vh, 26px);
+  display:flex; flex-direction:column;
+  gap:clamp(8px, 1.6vh, 16px);
+  background:transparent;
+  border:none;
+  box-shadow:none;
+  border-radius:0;
+  position:relative;
+
+  /* ให้ popup วิธีเล่นกว้างกว่ากล่องเลือกด่านได้ */
+  overflow:visible;
+}
+#menuOverlay .modal::before{ display:none; }
+
+/* banner วางอยู่เหนือ modal — ขยาย 1.5x */
+#menuOverlay .menu-banner{
+  width:min(96%, 1080px);                        /* 1.5x จาก 720px */
+  max-height:clamp(180px, 39vh, 390px);          /* 1.5x จาก 120-260px */
+  height:auto;
+  margin:0 auto;
+  object-fit:contain;
+  display:block;
+  filter:drop-shadow(0 10px 18px rgba(43,33,24,.22));
+}
+/* ซ่อน crest เก่า (วงกลมธนู) และ h1 ในหน้าเมนู — แทนที่ด้วย banner */
+#menuOverlay .crest,
+#menuOverlay h1{ display:none; }
+#menuOverlay .topics{
+  grid-template-columns:repeat(2, 1fr);
+  gap:clamp(12px, 2vw, 20px);
+  margin:0;
+}
+/* ปุ่มเลือกด่าน — เหมือนปุ่ม "เข้าสู่เกม" สีส้ม-เหลือง gradient ทั้งหมด */
+#menuOverlay .topic{
+  appearance:none; border:none; cursor:pointer;
+  font-family:inherit;
+  padding:clamp(10px, 1.6vh, 16px) clamp(14px, 2vw, 20px);   /* ลดลง */
+  border-radius:18px;
+  gap:clamp(10px, 1.4vw, 14px);
+  color:#fff;
+  background:linear-gradient(180deg, #f3b13f 0%, var(--accent) 100%);
+  box-shadow:
+    0 6px 0 #b8513c,
+    0 14px 24px -8px rgba(226,106,79,.45),
+    inset 0 2px 0 rgba(255,255,255,.4);
+  transition:transform .12s ease, box-shadow .12s ease, filter .12s ease;
+  text-align:left;
+  display:flex; align-items:center;
+  position:relative;
+}
+#menuOverlay .topic:hover{
+  transform:translateY(-2px);
+  filter:brightness(1.05);
+  box-shadow:
+    0 8px 0 #b8513c,
+    0 18px 30px -10px rgba(226,106,79,.55),
+    inset 0 2px 0 rgba(255,255,255,.5);
+}
+#menuOverlay .topic:active{
+  transform:translateY(4px);
+  box-shadow:
+    0 2px 0 #b8513c,
+    0 6px 12px -6px rgba(226,106,79,.4),
+    inset 0 2px 0 rgba(255,255,255,.3);
+}
+#menuOverlay .topic .emoji{
+  width:clamp(44px, 5.5vw, 60px);              /* ลดจาก 54-72px */
+  height:clamp(44px, 5.5vw, 60px);
+  border-radius:14px;
+  font-size:clamp(22px, 2.8vw, 30px);          /* ลดจาก 26-36px */
+  background:rgba(255,255,255,.95);
+  box-shadow:inset 0 -3px 0 rgba(43,33,24,.12), 0 4px 10px -4px rgba(0,0,0,.2);
+  color:var(--ink);
+  flex-shrink:0;
+}
+#menuOverlay .topic .t-title{
+  font-size:clamp(16px, 1.9vw, 20px);          /* ลดจาก 17-22px */
+  font-weight:800;
+  line-height:1.15;
+  color:#fff;
+  text-shadow:0 2px 4px rgba(43,33,24,.25);
+}
+#menuOverlay .topic .t-sub{ display:none; }   /* ซ่อน subtitle ในปุ่มเลือกด่าน */
+
+#menuOverlay .btn-row{ margin-top:clamp(4px, 1vh, 12px); }
+
+/* หน้าต่างวิธีเล่น — popup กลางจอ */
+#menuOverlay #howBoxWrap{
+  position:fixed;
+  left:50%;
+  top:50%;
+  transform:translate(-50%, -50%);
+  z-index:20;
+
+  width:min(920px, 96vw);
+  height:auto;
+
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:clamp(12px, 2vh, 18px);
+
+  padding:0 clamp(8px, 1.6vw, 16px);
+  background:transparent;
+}
+
+#menuOverlay #howBoxWrap[style*="display:none"]{
+  display:none !important;
+}
+
+#menuOverlay #howBox{
+  width:100%;
+  min-height:clamp(330px, 44vh, 470px);
+  max-height:none;
+  overflow:visible;
+
+  background:#fffdf6;
+  border:3px solid var(--paper-edge);
+  border-radius:26px;
+
+  padding:
+    clamp(24px, 3.2vh, 36px)
+    clamp(30px, 4.2vw, 52px)
+    clamp(86px, 10vh, 104px);
+
+  box-shadow:
+    0 24px 54px -18px rgba(43,33,24,.52),
+    0 7px 0 rgba(43,33,24,.06);
+
+  text-align:left;
+  color:var(--ink);
+  font-size:clamp(18px, 2vw, 23px);
+  line-height:1.7;
+
+  animation:howBoxPop .22s ease-out;
+}
+
+@keyframes howBoxPop{
+  from{ transform:translateY(10px) scale(.96); opacity:0; }
+  to  { transform:translateY(0) scale(1); opacity:1; }
+}
+
+#menuOverlay #howBox .how-title{
+  display:block;
+  color:var(--accent);
+  font-size:clamp(28px, 3.4vw, 40px);
+  line-height:1.1;
+  margin-bottom:clamp(14px, 2vh, 22px);
+  text-align:center;
+}
+
+#menuOverlay #howBox p{
+  margin:clamp(8px, 1.2vh, 13px) 0;
+  color:var(--ink);
+}
+
+#menuOverlay #howBox ol{
+  margin:clamp(10px, 1.5vh, 16px) 0;
+  padding-left:clamp(28px, 3vw, 38px);
+}
+
+#menuOverlay #howBox ol li{
+  margin:clamp(7px, 1vh, 12px) 0;
+  color:var(--ink);
+}
+
+#menuOverlay #howBox .how-accent{
+  color:var(--accent);
+}
+
+#menuOverlay #howBox .how-foot{
+  margin-top:clamp(16px, 2.2vh, 26px);
+  font-weight:800;
+  color:var(--accent);
+  text-align:center;
+  font-size:clamp(18px, 2.1vw, 24px);
+}
+
+/* ปุ่มเลือกด่าน อยู่มุมขวาล่างของหน้าต่าง */
+#menuOverlay #btnHowClose{
+  position:absolute;
+  right:clamp(28px, 4vw, 54px);
+  bottom:clamp(22px, 3vh, 34px);
+
+  appearance:none;
+  border:none;
+  cursor:pointer;
+  font-family:inherit;
+  font-weight:800;
+  font-size:clamp(17px, 1.9vw, 22px);
+
+  padding:clamp(11px, 1.4vh, 15px) clamp(30px, 4vw, 44px);
+  border-radius:999px;
+
+  color:#fff;
+  background:linear-gradient(180deg, #f3b13f 0%, var(--accent) 100%);
+  box-shadow:
+    0 5px 0 #b8513c,
+    0 12px 22px -8px rgba(226,106,79,.5),
+    inset 0 2px 0 rgba(255,255,255,.4);
+
+  transition:transform .12s ease, box-shadow .12s ease;
+  letter-spacing:.02em;
+}
+
+#menuOverlay #btnHowClose:hover{
+  transform:translateY(-2px);
+}
+
+#menuOverlay #btnHowClose:active{
+  transform:translateY(3px);
+  box-shadow:
+    0 2px 0 #b8513c,
+    0 5px 10px -5px rgba(226,106,79,.4),
+    inset 0 2px 0 rgba(255,255,255,.3);
+}
+.modal::before{
+  content:"";
+  position:absolute; top:-30px; left:-30px; right:-30px; height:80px;
+  background:repeating-linear-gradient(45deg, var(--accent) 0 18px, #fff 18px 36px);
+  transform:rotate(-3deg);
+  opacity:.12;
+  pointer-events:none;
+}
+.modal h1{
+  font-family:"Fraunces","Kanit",serif; font-weight:800;
+  font-size:clamp(28px, 4.6vw, 52px);
+  margin:6px 0 4px;
+  letter-spacing:-.02em;
+}
+.modal .subtitle{
+  color:var(--ink-soft);
+  margin:0 0 18px;
+  font-size:clamp(13px, 1.6vw, 16px);
+}
+.modal .crest{
+  width:clamp(64px, 10vw, 88px); height:clamp(64px, 10vw, 88px);
+  margin:0 auto 8px;
+  display:grid; place-items:center;
+  background:#fff; border:2px solid var(--paper-edge);
+  border-radius:50%;
+  box-shadow:var(--shadow);
+}
+.modal .crest svg{ width:60%; height:60%; }
+
+.btn{
+  appearance:none; border:none; cursor:pointer;
+  font-family:inherit; font-weight:700;
+  font-size:clamp(15px, 1.7vw, 18px);
+  padding:clamp(11px, 1.4vh, 14px) clamp(20px, 3vw, 26px);
+  border-radius:14px;
+  background:var(--accent);
+  color:#fff;
+  box-shadow:0 6px 0 #b8513c, 0 14px 24px -10px rgba(43,33,24,.4);
+  transition:transform .08s ease, box-shadow .08s ease;
+}
+.btn:hover{ transform:translateY(-1px); }
+.btn:active{ transform:translateY(3px); box-shadow:0 3px 0 #b8513c, 0 8px 14px -10px rgba(43,33,24,.4); }
+.btn.secondary{
+  background:#fff; color:var(--ink);
+  box-shadow:0 6px 0 var(--paper-edge), 0 14px 24px -10px rgba(43,33,24,.25);
+}
+.btn.secondary:active{ box-shadow:0 3px 0 var(--paper-edge), 0 8px 14px -10px rgba(43,33,24,.25); }
+
+.btn-row{
+  display:flex; gap:10px; justify-content:center; flex-wrap:wrap;
+  margin-top:18px;
+}
+.stat-grid{
+  display:grid; grid-template-columns:repeat(3, 1fr);
+  gap:10px; margin:18px 0 8px;
+}
+.stat-grid .stat{
+  background:#fff; border:2px solid var(--paper-edge);
+  border-radius:16px; padding:14px 8px;
+}
+.stat .num{
+  font-family:"Fraunces","Kanit",serif; font-weight:800;
+  font-size:clamp(22px, 3.6vw, 32px); line-height:1; color:var(--ink);
+}
+.stat .lbl{
+  font-size:clamp(10px, 1.1vw, 12px); letter-spacing:.12em; text-transform:uppercase;
+  color:var(--ink-soft); margin-top:4px;
+}
+
+.topics{
+  display:grid; grid-template-columns:repeat(2, 1fr); gap:10px;
+  margin:14px 0 6px;
+}
+.topic{
+  appearance:none; border:2px solid var(--paper-edge); background:#fff;
+  border-radius:14px; padding:clamp(10px, 1.6vw, 14px) clamp(10px, 1.6vw, 12px);
+  font-family:inherit; cursor:pointer; text-align:left;
+  display:flex; align-items:center; gap:12px;
+  transition:transform .1s ease, border-color .15s ease, background .15s ease;
+}
+.topic:hover{ transform:translateY(-1px); border-color:var(--accent); }
+.topic.active{ border-color:var(--accent); background:#fff6f1; }
+.topic .emoji{
+  width:clamp(36px, 4.4vw, 44px); height:clamp(36px, 4.4vw, 44px);
+  border-radius:12px;
+  display:grid; place-items:center;
+  font-family:"Fraunces","Kanit",serif; font-weight:800;
+  font-size:clamp(18px, 2.4vw, 24px);
+  color:var(--ink);
+  background:#fff2c2;
+  flex-shrink:0;
+}
+.topic .t-title{ font-weight:700; font-size:clamp(14px, 1.6vw, 16px); line-height:1.1; }
+.topic .t-sub{ font-size:clamp(11px, 1.2vw, 12px); color:var(--ink-soft); margin-top:2px; }
+
+/* Preload */
+#preloadOverlay .pl-wrap{ width:min(420px, 86vw); text-align:center; }
+#preloadOverlay h2{
+  font-family:"Fraunces","Kanit",serif; font-weight:800;
+  font-size:clamp(22px, 3.6vw, 32px);
+  margin:0 0 14px; color:var(--ink);
+}
+#preloadBarWrap{
+  width:100%; height:14px;
+  background:rgba(43,33,24,.12);
+  border:2px solid var(--paper-edge);
+  border-radius:999px;
+  overflow:hidden;
+  box-shadow:inset 0 2px 4px rgba(43,33,24,.12);
+}
+#preloadBar{
+  height:100%; width:0%;
+  background:linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition:width 180ms ease;
+  border-radius:999px;
+}
+#preloadPercent{
+  margin-top:10px;
+  font-weight:700; font-size:clamp(16px, 2vw, 22px); color:var(--ink);
+}
+
+/* Countdown */
+#countdownOverlay .cd-num{
+  font-family:"Fraunces","Kanit",serif; font-weight:800;
+  font-size:clamp(96px, 22vw, 220px);
+  color:#fff;
+  text-shadow:0 8px 24px rgba(0,0,0,.5);
+  line-height:1;
+  animation:cdPulse 1s ease-in-out;
+}
+@keyframes cdPulse{
+  0%{ transform:scale(.4); opacity:0; }
+  30%{ transform:scale(1.15); opacity:1; }
+  100%{ transform:scale(1); opacity:1; }
+}
+
+/* ============================================================
+ *  End game emoji rain — โปรยอีโมจิฉลองจบเกม
+ * ========================================================== */
+.end-emoji{
+  position:fixed;
+  top:-60px;
+  z-index:75;             /* อยู่บน endOverlay (55) แต่ใต้ countdown (70) */
+  pointer-events:none;
+  user-select:none;
+  line-height:1;
+  filter:drop-shadow(0 4px 6px rgba(43,33,24,.25));
+  animation:emojiFall linear forwards;
+  will-change:transform;
+}
+@keyframes emojiFall{
+  0%   { transform:translate(0, -10vh) rotate(0deg); opacity:0; }
+  10%  { opacity:1; }
+  100% { transform:translate(var(--drift, 0px), 110vh) rotate(var(--rot, 360deg)); opacity:1; }
+}
+
+/* ============================================================
+ *  Floating control buttons (mute / fullscreen / camera)
+ * ========================================================== */
+.float-controls{
+  position:fixed;
+  right:calc(12px + var(--safe-right));
+  bottom:calc(12px + var(--safe-bot));
+  display:flex; flex-direction:column; gap:8px;
+  z-index:80;
+  pointer-events:auto;
+}
+.float-controls .iconbtn{ width:44px; height:44px; }
+.float-controls .iconbtn[disabled]{ opacity:.55; cursor:wait; }
+
+/* Volume control — ปุ่ม mute แบบเดิม + popup slider เด้งทางซ้าย */
+.vol-control{ position:relative; }
+.vol-control .iconbtn .ic-off{ display:none; }
+.vol-control.muted .iconbtn{ background:#fff6f1; border-color:var(--accent); color:var(--accent); }
+.vol-control.muted .iconbtn .ic-on{  display:none; }
+.vol-control.muted .iconbtn .ic-off{ display:inline-block; }
+
+/* popup — เด้งทางซ้ายของปุ่ม */
+.vol-popup{
+  position:absolute;
+  right:calc(100% + 8px);
+  top:50%;
+  transform:translateY(-50%) scale(.85);
+  transform-origin:right center;
+  display:flex; align-items:center; gap:8px;
+  padding:8px 12px;
+  background:rgba(255,255,255,.96);
+  border:2px solid rgba(43,33,24,.12);
+  border-radius:24px;
+  box-shadow:0 6px 16px -6px rgba(43,33,24,.35);
+  opacity:0;
+  pointer-events:none;
+  visibility:hidden;
+  transition:opacity .15s ease, transform .15s ease, visibility 0s linear .15s;
+  white-space:nowrap;
+}
+.vol-control.open .vol-popup{
+  opacity:1;
+  transform:translateY(-50%) scale(1);
+  pointer-events:auto;
+  visibility:visible;
+  transition:opacity .15s ease, transform .15s ease, visibility 0s;
+}
+
+/* ปุ่ม mute เล็กใน popup */
+.vol-mini{
+  appearance:none;
+  width:32px; height:32px;
+  border-radius:50%;
+  border:none;
+  background:transparent;
+  color:var(--ink);
+  cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center;
+  transition:background .15s ease;
+  flex-shrink:0;
+}
+.vol-mini:hover{ background:rgba(43,33,24,.08); }
+.vol-mini .ic-off{ display:none; }
+.vol-control.muted .vol-mini{ color:#9a4a3a; }
+.vol-control.muted .vol-mini .ic-on{  display:none; }
+.vol-control.muted .vol-mini .ic-off{ display:inline-block; }
+
+/* Slider */
+.vol-popup #volSlider{
+  appearance:none; -webkit-appearance:none;
+  width:120px; height:6px;
+  background:linear-gradient(to right, var(--accent) var(--vol-fill, 60%), rgba(43,33,24,.18) var(--vol-fill, 60%));
+  border-radius:999px;
+  outline:none;
+  cursor:pointer;
+  margin:0;
+}
+.vol-popup #volSlider::-webkit-slider-thumb{
+  appearance:none; -webkit-appearance:none;
+  width:16px; height:16px;
+  border-radius:50%;
+  background:var(--accent);
+  border:2px solid #fff;
+  box-shadow:0 2px 6px -2px rgba(43,33,24,.4);
+  cursor:pointer;
+  transition:transform .12s ease;
+}
+.vol-popup #volSlider::-webkit-slider-thumb:hover{ transform:scale(1.15); }
+.vol-popup #volSlider::-moz-range-thumb{
+  width:16px; height:16px;
+  border-radius:50%;
+  background:var(--accent);
+  border:2px solid #fff;
+  box-shadow:0 2px 6px -2px rgba(43,33,24,.4);
+  cursor:pointer;
+}
+.vol-control.muted .vol-popup #volSlider{
+  background:linear-gradient(to right, rgba(43,33,24,.3) var(--vol-fill, 0%), rgba(43,33,24,.15) var(--vol-fill, 0%));
+}
+.vol-control.muted .vol-popup #volSlider::-webkit-slider-thumb{ background:#9a8a7a; }
+.vol-control.muted .vol-popup #volSlider::-moz-range-thumb{ background:#9a8a7a; }
+@media (max-width:480px){
+  .vol-popup #volSlider{ width:100px; }
+}
+
+/* ============================================================
+ *  Responsive
+ * ========================================================== */
+@media (max-width:720px){
+  .archer{ left:21px; }
+  .targets{ right:14px; }
+  .hud{ padding:8px 10px; gap:6px; }
+  .hud .pill{ font-size:13px; padding:6px 10px; }
+  .topics{ grid-template-columns:1fr; }
+  #menuOverlay .topics{ grid-template-columns:1fr; }
+  #menuOverlay .menu-banner{ max-height:clamp(150px, 30vh, 270px); }
+}
+@media (max-height:520px){
+  .question{ padding:6px 14px; }
+  .modal{ padding:18px 22px 16px; }
+  .modal h1{ font-size:24px; margin:2px 0; }
+  .modal .subtitle{ margin:0 0 10px; font-size:13px; }
+  .modal .crest{ display:none; }
+  .stat-grid{ margin:10px 0 4px; }
+  #menuOverlay .menu-banner{ max-height:25vh; }
+  #menuOverlay .modal{ gap:8px; padding:12px 18px; }
+  #menuOverlay .topic{ padding:8px 12px; }
+  #menuOverlay #howBox{
+  min-height:clamp(260px, 52vh, 330px);
+  font-size:clamp(15px, 1.8vw, 18px);
+  line-height:1.55;
+  padding:
+    clamp(18px, 2.4vh, 24px)
+    clamp(22px, 3vw, 34px)
+    clamp(72px, 9vh, 86px);
+}
+
+#menuOverlay #howBox .how-title{
+  font-size:clamp(22px, 2.8vw, 30px);
+  margin-bottom:10px;
+}
+
+#menuOverlay #howBox ol li{
+  margin:4px 0;
+}
+  #splashOverlay .splash-banner{ max-height:90dvh; }
+}
+/* จอแนวนอนเตี้ย — ให้ banner หดและ topic เล็กลงไม่ให้ล้น */
+@media (max-height:420px){
+  #menuOverlay .menu-banner{ max-height:135px; }
+  #menuOverlay .topic{ padding:8px 12px; }
+  #menuOverlay .topic .emoji{ width:40px; height:40px; font-size:20px; }
+  #menuOverlay .topic .t-title{ font-size:14px; }
+}
+
+/* ============================================================
+ *  จอแนวนอนเตี้ย (มือถือหมุนนอน) — กันเป้าล้นเฟรม + ย่อหน้าเวลคัม
+ *  แก้เฉพาะ "ขนาด" บนจอเตี้ย ไม่แตะธีม/สี/โครงสร้าง
+ *  วางท้ายสุดเพื่อให้ override กฎ max-height:520px ด้านบน
+ * ========================================================== */
+@media (orientation:landscape) and (max-height:520px){
+  /* เป้า: ให้อิงความสูงจอเป็นหลัก เพื่อให้ 3 อันพอดีใน field เสมอ */
+  .target{ width:min(clamp(52px, 17vh, 130px), 15vw); }
+  .targets{
+    padding:clamp(6px, 1.5vh, 14px) 0;
+    gap:clamp(4px, 1vh, 10px);
+  }
+
+  /* หน้าเวลคัม: แบนเนอร์อิงความสูง (ไม่เต็มกว้าง) + ปุ่มเล็กลง (เลิกใช้ vw) */
+  #splashOverlay .splash-banner{
+    width:auto;
+    max-width:78vw;
+    max-height:62dvh;
+  }
+  #splashOverlay .splash-wrap{ gap:clamp(8px, 2vh, 18px); }
+  #splashOverlay .splash-enter{
+    font-size:clamp(15px, 2.4vmin, 22px);
+    padding:10px 28px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<!-- ========= Camera layer ========= -->
+<video id="cameraMirror" playsinline muted></video>
+<canvas id="camCanvas"></canvas>
+
+<!-- ========= Camera bow (โหมดกล้อง — recurve bow แบบเดียวกับนักธนู) ========= -->
+<!-- ========= Camera bow (โหมดกล้อง) =========
+     - ใช้ภาพ bow1.png (ก่อนยิง) / bow2.png (หลังยิง) สลับกัน
+     - ลูกธนู SVG ทับอยู่บนภาพธนู (เหมือนโหมดปกติ)
+     - จุด grip = กึ่งกลางของ container = ตำแหน่งมือผู้เล่น
+-->
+<div id="camBow" aria-hidden="true">
+  <img id="camBowImg" class="bow-frame" src="image/bow1.png" alt="" draggable="false">
+  <svg id="camBowArrow" class="cam-bow-arrow" viewBox="-100 -100 200 200" aria-hidden="true">
+    <g class="nockedArrow">
+      <!-- ก้าน: หาง -98 (เกือบสุดซ้าย) → ปลายแหลม 18 (เกิน grip นิดเดียว) -->
+      <line x1="-98" y1="0" x2="6" y2="0" stroke="#b07a3a" stroke-width="4" stroke-linecap="round"/>
+      <line x1="-98" y1="0" x2="6" y2="0" stroke="#7a4a1f" stroke-width="1.2" opacity=".5" transform="translate(0 1)"/>
+      <!-- ferrule ก่อนหัวเหล็ก -->
+      <rect x="-9" y="-3" width="4" height="6" fill="#3a2a1f"/>
+      <!-- หัวเหล็ก (ปลาย 18, ฐาน 0) -->
+      <polygon points="18,0 0,-7 0,7" fill="#2b2118"/>
+      <polygon points="18,0 6,-3 6,3" fill="#5b4a3b"/>
+      <line x1="0" y1="0" x2="16" y2="0" stroke="#fff" stroke-width="0.6" opacity=".5"/>
+      <!-- ขนหาง ที่หาง (-98) -->
+      <polygon points="-98,0 -114,-8 -110,0 -114,8" fill="#e26a4f"/>
+      <polygon points="-104,0 -118,-6 -114,0 -118,6" fill="#f3b13f"/>
+      <line x1="-114" y1="-5" x2="-102" y2="0" stroke="#b8513c" stroke-width="0.6"/>
+      <line x1="-114" y1="5"  x2="-102" y2="0" stroke="#b8513c" stroke-width="0.6"/>
+      <rect x="-102" y="-2" width="5" height="4" rx="1" fill="#2b2118"/>
+    </g>
+  </svg>
+</div>
+
+<!-- ========= Warning เมื่อผู้เล่นเข้าใกล้เป้าเกินไป ========= -->
+<div id="zoneWarning">
+  <div class="zwIcon">⚠️</div>
+  <div class="zwText">กรุณาขยับออกห่างเป้ายิง</div>
+</div>
+
+<!-- ========= App ========= -->
+<div id="app">
+  <div class="scene-bg">
+    <div class="sun"></div>
+    <div class="cloud" style="width:80px; top:14%; left:18%;"></div>
+    <div class="cloud" style="width:110px; top:9%; left:64%;"></div>
+    <div class="cloud" style="width:64px; top:22%; left:42%;"></div>
+    <div class="ground"></div>
+  </div>
+
+  <div class="hud">
+    <div class="pill score">
+      <span class="ico">🎯</span>
+      <div class="value" id="hudScore">0</div>
+    </div>
+    <div class="pill timer">
+      <span class="ico">⏱</span>
+      <div class="value" id="hudTime">60</div>
+    </div>
+    <div class="pill streak">
+      <span class="ico">❤️</span>
+      <div class="value" id="hudStreak">10</div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <button class="iconbtn" id="btnPause" title="พัก / เล่นต่อ" aria-label="Pause">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="currentColor"></rect><rect x="14" y="5" width="4" height="14" rx="1.5" fill="currentColor"></rect></svg>
+    </button>
+    <button class="iconbtn" id="btnHome" title="กลับเมนู" aria-label="Menu">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path></svg>
+    </button>
+  </div>
+
+  <div class="question" id="questionBanner">
+    <div class="qword" id="qWord">ก</div>
+  </div>
+
+  <div class="field" id="field">
+    <canvas id="aimCanvas"></canvas>
+
+    <div class="archer" id="archer">
+      <svg viewBox="0 0 220 300" aria-hidden="true">
+        <!-- ============= GROUND SHADOW ============= -->
+        <ellipse cx="110" cy="294" rx="64" ry="7" fill="rgba(43,33,24,.22)"/>
+
+        <!-- ============= BACK LEG (rear, planted) ============= -->
+        <path d="M95 200 Q85 240 80 282" stroke="#3b4a6b" stroke-width="18" stroke-linecap="round" fill="none"/>
+        <path d="M95 200 Q85 240 80 282" stroke="#2c3a55" stroke-width="3" stroke-linecap="round" fill="none" opacity=".5" transform="translate(4 0)"/>
+        <!-- back boot -->
+        <path d="M64 282 Q64 295 72 296 L92 296 Q98 296 98 290 L96 278 Q88 274 80 276 Z" fill="#2b2118"/>
+        <ellipse cx="80" cy="294" rx="18" ry="3.5" fill="rgba(0,0,0,.35)"/>
+
+        <!-- ============= FRONT LEG (lunged forward, bent) ============= -->
+        <path d="M118 200 Q140 232 146 282" stroke="#3b4a6b" stroke-width="18" stroke-linecap="round" fill="none"/>
+        <path d="M118 200 Q140 232 146 282" stroke="#2c3a55" stroke-width="3" stroke-linecap="round" fill="none" opacity=".5" transform="translate(-4 0)"/>
+        <!-- knee cap shadow -->
+        <ellipse cx="134" cy="232" rx="10" ry="6" fill="#2c3a55" opacity=".35" transform="rotate(20 134 232)"/>
+        <!-- front boot -->
+        <path d="M130 280 Q126 295 138 296 L162 296 Q168 296 168 290 L164 276 Q156 272 146 274 Z" fill="#2b2118"/>
+        <ellipse cx="148" cy="294" rx="20" ry="3.5" fill="rgba(0,0,0,.35)"/>
+
+        <!-- ============= BELT ============= -->
+        <rect x="80" y="196" width="50" height="10" rx="2" fill="#5a3a1f"/>
+        <rect x="100" y="194" width="12" height="14" rx="1.5" fill="#e0b35a"/>
+        <rect x="102" y="197" width="8" height="8" rx="1" fill="#a8842f"/>
+
+        <!-- ============= QUIVER (back, peeking over shoulder) ============= -->
+        <g transform="rotate(-18 80 165)">
+          <rect x="68" y="138" width="22" height="62" rx="5" fill="#7a4a1f"/>
+          <rect x="68" y="138" width="22" height="8" rx="3" fill="#5a3a1f"/>
+          <rect x="68" y="190" width="22" height="6" rx="2" fill="#5a3a1f"/>
+          <path d="M68 165 L90 165" stroke="#3a2a1f" stroke-width="1.2" opacity=".6"/>
+        </g>
+        <!-- arrows poking out of quiver -->
+        <g>
+          <line x1="58" y1="135" x2="48" y2="92" stroke="#9b6a32" stroke-width="2.2"/>
+          <polygon points="48,92 43,102 53,100" fill="#e26a4f"/>
+          <polygon points="48,92 46,98 50,98" fill="#f3b13f"/>
+          <line x1="66" y1="132" x2="60" y2="88" stroke="#9b6a32" stroke-width="2.2"/>
+          <polygon points="60,88 55,98 65,96" fill="#7bb274"/>
+          <polygon points="60,88 58,94 62,94" fill="#fff"/>
+          <line x1="74" y1="130" x2="73" y2="86" stroke="#9b6a32" stroke-width="2.2"/>
+          <polygon points="73,86 68,96 78,94" fill="#5aa6c4"/>
+          <polygon points="73,86 71,92 75,92" fill="#fff"/>
+        </g>
+
+        <!-- ============= TORSO (tunic) ============= -->
+        <path d="M82 128 Q76 162 80 200 L130 200 Q134 162 128 128 Q120 118 105 118 Q90 118 82 128 Z" fill="#5aa6c4"/>
+        <path d="M105 118 Q108 160 110 200" stroke="#2b4d63" stroke-width="2" opacity=".25" fill="none"/>
+        <path d="M82 128 Q86 130 90 128 L90 196 Q86 198 82 196 Z" fill="#2b4d63" opacity=".18"/>
+        <path d="M95 118 L105 134 L115 118" fill="none" stroke="#2b4d63" stroke-width="2.5"/>
+        <path d="M95 118 L105 134 L115 118 L113 116 L105 130 L97 116 Z" fill="#fff" opacity=".4"/>
+        <!-- quiver strap across chest -->
+        <path d="M76 130 Q105 152 134 168" stroke="#5a3a1f" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+        <path d="M76 130 Q105 152 134 168" stroke="#3a2a1f" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".7"/>
+        <rect x="103" y="148" width="6" height="5" rx="1" fill="#e0b35a" transform="rotate(28 106 150)"/>
+
+        <!-- ============= BACK ARM (drawing arm — bent, pulling string) ============= -->
+        <path d="M88 134 Q72 132 56 124" stroke="#5aa6c4" stroke-width="16" stroke-linecap="round" fill="none"/>
+        <path d="M88 134 Q72 132 56 124" stroke="#2b4d63" stroke-width="3" stroke-linecap="round" fill="none" opacity=".25" transform="translate(0 3)"/>
+        <circle cx="56" cy="124" r="7" fill="#5aa6c4"/>
+        <path d="M56 124 Q85 116 108 116" stroke="#f1c79a" stroke-width="13" stroke-linecap="round" fill="none"/>
+        <path d="M56 124 Q85 116 108 116" stroke="#c9956a" stroke-width="2" stroke-linecap="round" fill="none" opacity=".5" transform="translate(0 3)"/>
+        <rect x="76" y="111" width="18" height="12" rx="3" fill="#7a4a1f" transform="rotate(-6 85 117)"/>
+        <rect x="78" y="113" width="14" height="2" rx="1" fill="#e0b35a" transform="rotate(-6 85 117)"/>
+        <circle cx="110" cy="116" r="9" fill="#f1c79a"/>
+        <path d="M105 110 Q108 108 112 109" stroke="#c9956a" stroke-width="1.5" fill="none"/>
+        <path d="M105 116 Q108 114 112 115" stroke="#c9956a" stroke-width="1.2" fill="none" opacity=".6"/>
+
+        <!-- ============= HEAD ============= -->
+        <path d="M98 115 L98 128 Q105 132 112 128 L112 115 Z" fill="#f1c79a"/>
+        <path d="M98 124 Q105 128 112 124" stroke="#c9956a" stroke-width="1.2" fill="none" opacity=".5"/>
+        <ellipse cx="112" cy="92" rx="22" ry="24" fill="#f1c79a"/>
+        <ellipse cx="94" cy="94" rx="3.5" ry="5.5" fill="#dba374"/>
+        <ellipse cx="94" cy="95" rx="1.6" ry="3" fill="#c08a5e"/>
+        <path d="M96 100 Q104 113 118 110" stroke="#dba374" stroke-width="2" fill="none" opacity=".5"/>
+        <path d="M90 86 Q88 64 112 60 Q136 64 134 88 Q134 78 124 73 Q138 78 134 92 Q132 80 112 75 Q92 80 90 92 Q88 80 90 86 Z" fill="#3a2a1f"/>
+        <path d="M91 92 Q86 104 92 116" stroke="#3a2a1f" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path d="M89 90 Q112 80 135 90 L135 97 Q112 87 89 97 Z" fill="#e26a4f"/>
+        <path d="M89 93 Q112 84 135 93" stroke="#b8513c" stroke-width="1" fill="none"/>
+        <path d="M128 78 Q140 62 144 56 Q138 70 132 84 Z" fill="#7bb274"/>
+        <path d="M130 78 Q138 68 142 60" stroke="#4d7a48" stroke-width="1" fill="none"/>
+        <path d="M118 88 Q124 86 130 90" stroke="#2b2118" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <ellipse cx="124" cy="95" rx="2.4" ry="2.8" fill="#fff"/>
+        <circle cx="125" cy="96" r="2" fill="#2b2118"/>
+        <circle cx="125.5" cy="95.5" r="0.7" fill="#fff"/>
+        <path d="M132 94 Q136 100 132 105 Q130 106 128 104" fill="#f1c79a" stroke="#c9956a" stroke-width="1"/>
+        <path d="M124 109 Q128 110 132 108" stroke="#2b2118" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        <circle cx="122" cy="103" r="3" fill="#e26a4f" opacity=".22"/>
+
+        <!-- ============= FRONT ARM (bow arm — extended) ============= -->
+        <path d="M122 134 Q145 130 158 132" stroke="#5aa6c4" stroke-width="16" stroke-linecap="round" fill="none"/>
+        <path d="M122 134 Q145 130 158 132" stroke="#2b4d63" stroke-width="3" stroke-linecap="round" fill="none" opacity=".25" transform="translate(0 3)"/>
+        <circle cx="158" cy="132" r="7" fill="#5aa6c4"/>
+        <path d="M158 132 L172 132" stroke="#f1c79a" stroke-width="13" stroke-linecap="round" fill="none"/>
+        <rect x="159" y="125" width="14" height="14" rx="3" fill="#7a4a1f"/>
+        <rect x="161" y="127" width="10" height="2" rx="1" fill="#e0b35a"/>
+        <rect x="161" y="135" width="10" height="2" rx="1" fill="#e0b35a"/>
+        <ellipse cx="176" cy="132" rx="9" ry="10" fill="#f1c79a"/>
+        <path d="M172 126 L180 126 M172 132 L180 132 M172 138 L180 138" stroke="#c9956a" stroke-width="1.2"/>
+        <path d="M171 124 Q168 128 171 132" stroke="#f1c79a" stroke-width="5" stroke-linecap="round" fill="none"/>
+
+        <!-- ============= BOW + ARROW + DRAWN STRING (rotatable) ============= -->
+        <g class="bow" id="bowGroup">
+          <!-- upper limb of recurve bow -->
+          <path d="M173 132 Q198 100 196 60 Q194 50 188 46" fill="none" stroke="#7a4a1f" stroke-width="8" stroke-linecap="round"/>
+          <path d="M173 132 Q198 100 196 60 Q194 50 188 46" fill="none" stroke="#c98a4a" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M188 46 Q187 50 191 53" fill="none" stroke="#7a4a1f" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="190" cy="49" r="2.5" fill="#2b2118"/>
+          <!-- lower limb -->
+          <path d="M173 132 Q198 168 196 208 Q194 218 188 222" fill="none" stroke="#7a4a1f" stroke-width="8" stroke-linecap="round"/>
+          <path d="M173 132 Q198 168 196 208 Q194 218 188 222" fill="none" stroke="#c98a4a" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M188 222 Q187 218 191 215" fill="none" stroke="#7a4a1f" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="190" cy="219" r="2.5" fill="#2b2118"/>
+          <!-- grip wrap -->
+          <rect x="168" y="118" width="13" height="28" rx="3.5" fill="#3a2a1f"/>
+          <path d="M168 124 L181 124 M168 130 L181 130 M168 136 L181 136 M168 142 L181 142" stroke="#1a1108" stroke-width="0.8"/>
+          <rect x="178" y="129" width="6" height="6" fill="#5a3a1f"/>
+          <!-- DRAWN STRING — taut V: upper tip → draw anchor (at hand) → lower tip -->
+          <path d="M190 49 L112 118 L190 219" fill="none" stroke="#fff" stroke-width="2" id="bowString" stroke-linecap="round"/>
+          <path d="M190 49 L112 118 L190 219" fill="none" stroke="#e9dcbf" stroke-width="0.8" stroke-linecap="round" opacity=".8"/>
+          <rect x="108" y="114" width="10" height="8" rx="2" fill="#3a2a1f" transform="rotate(-2 113 118)"/>
+          <!-- ARROW (nocked & drawn back) -->
+          <g class="arrow-nocked" id="arrowNocked">
+            <line x1="112" y1="118" x2="210" y2="118" stroke="#b07a3a" stroke-width="4" stroke-linecap="round"/>
+            <line x1="112" y1="118" x2="210" y2="118" stroke="#7a4a1f" stroke-width="1.2" opacity=".5" transform="translate(0 1)"/>
+            <rect x="195" y="115" width="4" height="6" fill="#3a2a1f"/>
+            <polygon points="222,118 204,111 204,125" fill="#2b2118"/>
+            <polygon points="222,118 210,115 210,121" fill="#5b4a3b"/>
+            <line x1="204" y1="118" x2="220" y2="118" stroke="#fff" stroke-width="0.6" opacity=".5"/>
+            <polygon points="112,118 96,110 100,118 96,126" fill="#e26a4f"/>
+            <polygon points="106,118 92,112 96,118 92,124" fill="#f3b13f"/>
+            <line x1="96" y1="113" x2="108" y2="118" stroke="#b8513c" stroke-width="0.6"/>
+            <line x1="96" y1="123" x2="108" y2="118" stroke="#b8513c" stroke-width="0.6"/>
+            <rect x="108" y="116" width="5" height="4" rx="1" fill="#2b2118"/>
+          </g>
+        </g>
+      </svg>
+      <div class="cooldown" id="cooldown" style="left:80%; top:44%;">
+        <svg width="64" height="64" viewBox="0 0 64 64">
+          <circle class="bg" cx="32" cy="32" r="26"></circle>
+          <circle class="fg" id="cdRing" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
+        </svg>
+      </div>
+    </div>
+
+    <div class="targets" id="targets">
+      <div class="target" data-i="0"><div class="rings"></div><div class="label">—</div></div>
+      <div class="target" data-i="1"><div class="rings"></div><div class="label">—</div></div>
+      <div class="target" data-i="2"><div class="rings"></div><div class="label">—</div></div>
+    </div>
+
+    <div class="footer-hint" id="hint">เลือกเป้ายิงให้ถูกต้อง · หรือเปิดกล้อง 📷 แล้วใช้ท่าทาง</div>
+  </div>
+</div>
+
+<!-- ========= Floating mute / fullscreen / camera ========= -->
+<div class="float-controls">
+  <button class="iconbtn" id="btnCam" title="เปิด/ปิดกล้องเล็งด้วยมือ" aria-pressed="false" aria-label="Camera">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"></path><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+  </button>
+  <div class="vol-control" id="volControl">
+    <button class="iconbtn" id="btnMute" title="ปรับเสียง" aria-pressed="false" aria-label="Mute" aria-expanded="false">
+      <svg class="ic-on"  width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+      <svg class="ic-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+    </button>
+    <div class="vol-popup" id="volPopup" role="group" aria-label="ปรับระดับเสียง">
+      <button class="vol-mini" id="btnVolMute" type="button" title="ปิด/เปิดเสียง" aria-label="Toggle mute">
+        <svg class="ic-on"  width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+        <svg class="ic-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+      </button>
+      <input type="range" id="volSlider" min="0" max="100" value="60" step="1" aria-label="ระดับเสียง">
+    </div>
+  </div>
+  <button class="iconbtn" id="btnFs" title="เต็มจอ" aria-pressed="false" aria-label="Fullscreen">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4"></path><path d="M21 7V3h-4"></path><path d="M3 17v4h4"></path><path d="M21 17v4h-4"></path></svg>
+  </button>
+</div>
+
+<!-- ========= Splash (หน้าแรกสุดเมื่อเปิดเกม) ========= -->
+<div class="overlay show" id="splashOverlay">
+  <div class="splash-wrap">
+    <img class="splash-banner" src="image/banner.png" alt="แบนเนอร์เกม">
+    <button class="splash-enter" id="btnEnterGame" type="button">เข้าสู่เกม</button>
+  </div>
+</div>
+
+<!-- ========= Menu / Start ========= -->
+<div class="overlay" id="menuOverlay">
+  <img class="menu-banner" src="image/banner.png" alt="แบนเนอร์เกม">
+  <div class="modal">
+    <div class="crest">
+      <svg viewBox="0 0 64 64" fill="none">
+        <circle cx="32" cy="32" r="26" fill="#fff" stroke="#e26a4f" stroke-width="3"></circle>
+        <circle cx="32" cy="32" r="18" fill="#5aa6c4"></circle>
+        <circle cx="32" cy="32" r="10" fill="#fff"></circle>
+        <circle cx="32" cy="32" r="4" fill="#e26a4f"></circle>
+        <path d="M8 32 L40 32" stroke="#2b2118" stroke-width="3" stroke-linecap="round"></path>
+        <polygon points="40,32 34,28 34,36" fill="#2b2118"></polygon>
+        <polygon points="8,32 13,29 13,35" fill="#e26a4f"></polygon>
+      </svg>
+    </div>
+    <h1>Archery Quiz</h1>
+
+    <div style="text-align:left;">
+      <div class="topics" id="topicList"></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn secondary" id="btnHow">วิธีเล่น</button>
+    </div>
+
+    <!-- หน้าต่างวิธีเล่น — auto-fit ข้อมูล วางกลาง modal -->
+    <div id="howBoxWrap" style="display:none;">
+      <div id="howBox">
+        <strong class="how-title">วิธีเล่น</strong>
+        <p><strong>โหมดปกติ:</strong> แตะ/คลิกที่เป้าเพื่อยิง</p>
+        <p><strong>โหมดกล้อง 📷:</strong></p>
+        <ol>
+          <li>ยืนให้กล้องเห็นทั้งตัว (ตั้งแต่ศีรษะถึงเอว)</li>
+          <li><strong class="how-accent">เหยียดแขนข้างหนึ่งออก</strong> ชี้ไปทางเป้า = ท่าเตรียม (เล็ง)</li>
+          <li><strong class="how-accent">ยกมือขึ้น</strong> = ปล่อยลูกธนู</li>
+          <li>ลดมือลงก่อน แล้วยกใหม่ ถึงจะยิงครั้งต่อไป</li>
+        </ol>
+        <p class="how-foot">ตอบคำถามให้ได้มากที่สุดภายใน 120 วินาที</p>
+      </div>
+      <button type="button" id="btnHowClose" aria-label="เลือกด่าน">เลือกด่าน</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========= Pause ========= -->
+<div class="overlay" id="pauseOverlay">
+  <div class="modal">
+    <h1 style="margin-top:10px;">หยุดชั่วคราว</h1>
+    <p class="subtitle">พักก่อน… แล้วค่อยกลับมายิงต่อ</p>
+    <div class="btn-row">
+      <button class="btn" id="btnResume">เล่นต่อ</button>
+      <button class="btn secondary" id="btnRestartPause">เริ่มใหม่</button>
+      <button class="btn secondary" id="btnMenuPause">เมนู</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========= End / Result ========= -->
+<div class="overlay" id="endOverlay">
+  <div class="modal">
+    <div class="crest" id="endCrest">
+      <svg viewBox="0 0 64 64"><polygon points="32,4 39,22 58,22 43,34 49,53 32,42 15,53 21,34 6,22 25,22" fill="#f3b13f" stroke="#2b2118" stroke-width="2" stroke-linejoin="round"></polygon></svg>
+    </div>
+    <h1 id="endTitle">เก่งมาก!</h1>
+    <p class="subtitle" id="endSubtitle">สรุปผลการเล่น</p>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="num" id="endScore">0</div><div class="lbl">คะแนน</div></div>
+      <div class="stat"><div class="num" id="endHits">0</div><div class="lbl">ตอบถูก</div></div>
+      <div class="stat"><div class="num" id="endAcc">0%</div><div class="lbl">แม่นยำ</div></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="btnPlayAgain">เล่นอีกครั้ง</button>
+      <button class="btn secondary" id="btnMenuEnd">กลับเมนู</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========= Preload ========= -->
+<div class="overlay" id="preloadOverlay">
+  <div class="pl-wrap">
+    <h2 id="preloadTitle">กำลังเตรียมอุปกรณ์ยิงธนู…</h2>
+    <div id="preloadBarWrap"><div id="preloadBar"></div></div>
+    <div id="preloadPercent">0%</div>
+  </div>
+</div>
+
+<!-- ========= Guide (วิธีการยิงธนูโหมดกล้อง) ========= -->
+<div class="overlay" id="guideOverlay">
+  <div class="guide-wrap">
+    <h2 class="guide-title">วิธีการยิงธนูในโหมดเปิดกล้อง</h2>
+    <img class="guide-img" src="image/guide.png" alt="วิธีการยิงธนูในโหมดเปิดกล้อง">
+    <div class="guide-actions">
+      <button class="btn secondary btn-cam-icon" id="btnGuideCamera" type="button" aria-label="เปิด/ปิดโหมดกล้อง" title="เปิด/ปิดโหมดกล้อง">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"></path><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+      </button>
+      <button class="btn" id="btnGuideStart" type="button">เริ่มเกม</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========= Countdown ========= -->
+<div class="overlay" id="countdownOverlay">
+  <div class="cd-num" id="countdownNum">3</div>
+</div>
+
+<!-- ========= Audio (มี fallback — ถ้าไม่มีไฟล์ก็เงียบไม่พัง) ========= -->
+<audio id="bgm" loop preload="auto"></audio>
+<audio id="sfxHit" preload="auto"></audio>
+<audio id="sfxWrong" preload="auto"></audio>
+<audio id="sfxShoot" preload="auto"></audio>
+<audio id="sfxWin" preload="auto"></audio>
+<audio id="sfxVic" preload="auto"></audio>
+<audio id="sfxSelect" preload="auto"></audio>
+
+<script>
+/* =======================================================================
+ *  ARCHERY QUIZ — standalone build (game1.html)
+ *  เพิ่ม: preload, countdown, mute/fs/cam, audio mgr, visibilitychange,
+ *         hardCleanup, ระบบกล้องเล็งด้วยท่า "ชี้มือ" (chest = จุดหมุน)
+ * =====================================================================*/
+
+/* ---------- 1. DATA — ระดับภาษา (ระบบใหม่) ----------
+ * โครงสร้าง 2 รูปแบบ:
+ *   type:"category" — เป้า 3 ตัวตายตัว ตำแหน่งคงที่ (ใช้ใน ด่าน 1)
+ *     แต่ละ item: { q:"ประโยค", c:"high"|"mid"|"low" }
+ *     mapping: high="ทางการ", mid="กึ่งทางการ", low="ไม่เป็นทางการ"
+ *
+ *   type:"level5"  — เป้า 3 ตัว สุ่มจาก 5 ระดับ (ใช้ใน ด่าน 2)
+ *     แต่ละ item: { q:"ประโยค", c:"พิธีการ"|"ทางการ"|"กึ่งทางการ"|"ไม่เป็นทางการ"|"กันเอง" }
+ *     เป้าหลอก 2 ตัว เลือกจากระดับที่ห่างจากคำตอบ ≥ 2 ขั้น (ลดความสับสน)
+ *     ตำแหน่งเป้า: สลับสุ่มทุกข้อ
+ *
+ * ด่าน 1: ระดับภาษา 3 ระดับ ม.3 — 60 ข้อ (20 × 3 ระดับ)
+ * ด่าน 2: ระดับภาษา 5 ระดับ ม.3 — 50 ข้อ (10 × 5 ระดับ)
+ */
+
+const CATEGORY_LABELS = { high:"ทางการ", mid:"กึ่งทางการ", low:"ไม่เป็นทางการ" };
+
+// ลำดับ 5 ระดับจากแบบแผนสูงสุด → กันเองที่สุด (ใช้คำนวณระยะห่างของเป้าหลอก)
+const LEVEL5_ORDER = ["พิธีการ","ทางการ","กึ่งทางการ","ไม่เป็นทางการ","กันเอง"];
+
+// ── ด่าน 1: ระดับภาษา 3 ระดับ (60 ข้อ) ──
+// HIGH = ทางการ — 20 ข้อ
+const L3_HIGH = [
+  "ข้าพเจ้าขอแสดงความเคารพอย่างสูง",
+  "ขอเรียนเชิญท่านผู้มีเกียรติเข้าร่วมพิธี",
+  "จึงเรียนมาเพื่อโปรดพิจารณา",
+  "บัดนี้ได้เวลาอันเป็นมงคลแล้ว",
+  "ขอประกาศให้ทราบโดยทั่วกัน",
+  "ในนามคณะกรรมการขอขอบคุณทุกท่าน",
+  "ขอความอนุเคราะห์อนุมัติงบประมาณ",
+  "อาศัยอำนาจตามความในมาตรานี้",
+  "เนื่องในวโรกาสอันเป็นมงคลยิ่ง",
+  "ขอกราบเรียนท่านประธานในพิธี",
+  "ข้าพเจ้าใคร่ขอเรียนชี้แจงดังนี้",
+  "บัดนี้พิธีได้สำเร็จลุล่วงด้วยดี",
+  "ขอเชิญผู้มีเกียรติทุกท่านยืนขึ้น",
+  "ขอแสดงความนับถืออย่างสูงยิ่ง",
+  "ขอประทานอนุญาตกล่าวรายงาน",
+  "จึงเรียนมาเพื่อโปรดทราบ",
+  "ขอแจ้งให้ทราบโดยทั่วกัน",
+  "ขอขอบพระคุณท่านผู้มีอุปการคุณ",
+  "ขอแสดงความยินดีอย่างยิ่ง",
+  "บัดนี้พิธีเปิดได้เสร็จสิ้นแล้ว",
+];
+// MID = กึ่งทางการ — 20 ข้อ (ข่าว/บทความ/ประชุม)
+const L3_MID = [
+  "การประชุมในวันนี้มีวาระสำคัญสามประการ",
+  "ผู้บริหารแถลงนโยบายด้านการศึกษา",
+  "นักวิจัยเปิดเผยผลการศึกษาล่าสุด",
+  "ที่ประชุมมีมติเห็นชอบโครงการดังกล่าว",
+  "อุณหภูมิวันนี้ลดลงจากเมื่อวาน",
+  "นักศึกษาควรเตรียมตัวสำหรับการสอบ",
+  "หน่วยงานเปิดรับสมัครเจ้าหน้าที่ใหม่",
+  "รัฐบาลออกมาตรการกระตุ้นเศรษฐกิจ",
+  "ผลการแข่งขันจบลงด้วยสกอร์สองต่อหนึ่ง",
+  "สถานการณ์น้ำท่วมยังคงน่าเป็นห่วง",
+  "สถานศึกษาแห่งนี้มีนักเรียนกว่าพันคน",
+  "การวิจัยใช้ระยะเวลาประมาณหกเดือน",
+  "ผู้ป่วยควรพักผ่อนให้เพียงพอ",
+  "ทีมงานได้สรุปผลการดำเนินงาน",
+  "องค์กรนี้ก่อตั้งเมื่อสิบปีก่อน",
+  "นักท่องเที่ยวเดินทางมาเยือนเพิ่มขึ้น",
+  "การจราจรหนาแน่นในชั่วโมงเร่งด่วน",
+  "ผู้สนใจสามารถสมัครได้ทางเว็บไซต์",
+  "นักเรียนได้รับรางวัลชนะเลิศการแข่งขัน",
+  "การประชุมจะจัดขึ้นในเดือนหน้า",
+];
+// LOW = ไม่เป็นทางการ — 20 ข้อ (สนทนาในชีวิตประจำวัน)
+const L3_LOW = [
+  "วันนี้กินอะไรกันดี",
+  "ไปดูหนังกันไหม",
+  "พรุ่งนี้เจอกันที่เดิมนะ",
+  "ขอบใจมากนะที่ช่วย",
+  "อร่อยมากเลย ลองชิมดูสิ",
+  "เดี๋ยวฉันโทรหานะ",
+  "วันนี้ฝนตกตลอดเลย",
+  "ทำไมเธอยังไม่มาอีก",
+  "ฉันชอบหนังเรื่องนี้มาก",
+  "ง่วงจังเลย อยากนอน",
+  "หิวข้าวมาก กินอะไรดี",
+  "เธอจะไปด้วยกันไหม",
+  "วันหยุดนี้ไปเที่ยวไหนดี",
+  "ขอยืมหนังสือหน่อยได้ไหม",
+  "ร้อนจังเลย เปิดแอร์หน่อย",
+  "พรุ่งนี้ตื่นเช้าหน่อยนะ",
+  "ฉันชอบสีฟ้ามากกว่าสีแดง",
+  "เธอทำการบ้านเสร็จยัง",
+  "วันเกิดเธอเมื่อไหร่",
+  "เดี๋ยวกลับบ้านด้วยกันนะ",
+];
+
+// ── ด่าน 2: ระดับภาษา 5 ระดับ (50 ข้อ) ──
+// 1) พิธีการ — 10 ข้อ (ราชาศัพท์/พิธีการสำคัญ)
+const L5_CEREMONY = [
+  "ขอเดชะฝ่าละอองธุลีพระบาทปกเกล้าปกกระหม่อม",
+  "ขอพระราชทานพระบรมราชวโรกาส",
+  "ทรงพระเจริญยิ่งยืนนาน",
+  "ข้าพระพุทธเจ้าขอพระราชทานทูลเกล้าฯ ถวาย",
+  "ขอน้อมเกล้าน้อมกระหม่อมถวายพระพร",
+  "บัดนี้ได้เวลาอันเป็นมหามงคลฤกษ์แล้ว",
+  "ขออัญเชิญใต้ฝ่าละอองพระบาทเสด็จฯ",
+  "เนื่องในมหามงคลสมัยอันเป็นปีมหามงคล",
+  "ขอจงทรงพระเจริญด้วยจตุรพิธพรชัย",
+  "ด้วยเกล้าด้วยกระหม่อมขอเดชะ",
+];
+// 2) ทางการ — 10 ข้อ
+const L5_FORMAL = [
+  "ขอเรียนเชิญท่านผู้มีเกียรติเข้าร่วมพิธี",
+  "จึงเรียนมาเพื่อโปรดทราบ",
+  "อาศัยอำนาจตามความในมาตรานี้",
+  "ในนามคณะกรรมการขอขอบคุณทุกท่าน",
+  "ขอความอนุเคราะห์อนุมัติงบประมาณ",
+  "ข้าพเจ้าขอแสดงความเคารพอย่างสูง",
+  "บัดนี้ได้เวลาอันเป็นฤกษ์งามยามดี",
+  "ขอประกาศให้ทราบโดยทั่วกัน",
+  "เนื่องในวโรกาสอันเป็นมงคล",
+  "ขอกราบเรียนท่านประธานในพิธี",
+];
+// 3) กึ่งทางการ — 10 ข้อ
+const L5_SEMI = [
+  "การประชุมในวันนี้มีวาระสำคัญสามประการ",
+  "ผู้บริหารแถลงนโยบายด้านการศึกษา",
+  "นักวิจัยเปิดเผยผลการศึกษาล่าสุด",
+  "ที่ประชุมมีมติเห็นชอบโครงการ",
+  "อุณหภูมิวันนี้ลดลงจากเมื่อวาน",
+  "นักศึกษาควรเตรียมตัวสำหรับการสอบ",
+  "หน่วยงานเปิดรับสมัครเจ้าหน้าที่",
+  "รัฐบาลออกมาตรการกระตุ้นเศรษฐกิจ",
+  "ผลการแข่งขันจบลงด้วยสกอร์สองต่อหนึ่ง",
+  "สถานการณ์น้ำท่วมยังคงน่าเป็นห่วง",
+];
+// 4) ไม่เป็นทางการ — 10 ข้อ (สนทนาทั่วไป)
+const L5_INFORMAL = [
+  "พรุ่งนี้เจอกันที่เดิมนะคะ",
+  "ขอบคุณมากนะที่ช่วยเหลือ",
+  "วันนี้ฝนตกตลอดทั้งวันเลย",
+  "ฉันชอบหนังเรื่องนี้มาก",
+  "เดี๋ยวฉันโทรหาทีหลังนะ",
+  "วันหยุดนี้ไปเที่ยวไหนดี",
+  "อาหารร้านนี้อร่อยมากเลย",
+  "เธอทำการบ้านเสร็จหรือยัง",
+  "วันเกิดเธอเมื่อไหร่นะ",
+  "พรุ่งนี้ฉันต้องตื่นเช้า",
+];
+// 5) กันเอง — 10 ข้อ (เพื่อนสนิท/ครอบครัว มีคำลงท้ายแสดงสนิท)
+const L5_CASUAL = [
+  "เฮ้ย แกไปไหนมาเนี่ย",
+  "ง่วงโคตรเลยวันนี้",
+  "อ้าวเฮ้ย เพิ่งมาเองหรอ",
+  "ไปดิ ไปด้วยกันเร็ว",
+  "หิวจังเลย กินอะไรดีอะ",
+  "เลิกเล่นได้แล้วน่ะ",
+  "ไอ้นี่ ทำไมมาช้าเนี่ย",
+  "วุ้ย หนาวจังเลยนะเนี่ย",
+  "เฮ้ย ดูนี่สิ ตลกมากเลย",
+  "เอ้า เดี๋ยวฉันเอามาฝากนะ",
+];
+
+// แปลงเป็น items
+function buildLevel3Items(){
+  const out = [];
+  for (const s of L3_HIGH) out.push({ q:s, c:"high" });
+  for (const s of L3_MID)  out.push({ q:s, c:"mid"  });
+  for (const s of L3_LOW)  out.push({ q:s, c:"low"  });
+  return out;
+}
+function buildLevel5Items(){
+  const out = [];
+  for (const s of L5_CEREMONY) out.push({ q:s, c:"พิธีการ" });
+  for (const s of L5_FORMAL)   out.push({ q:s, c:"ทางการ" });
+  for (const s of L5_SEMI)     out.push({ q:s, c:"กึ่งทางการ" });
+  for (const s of L5_INFORMAL) out.push({ q:s, c:"ไม่เป็นทางการ" });
+  for (const s of L5_CASUAL)   out.push({ q:s, c:"กันเอง" });
+  return out;
+}
+
+const TOPICS = {
+  tri_letter: {
+    title:"ระดับภาษา 3 ระดับ",
+    sub:"ทางการ/กึ่งทางการ/ไม่เป็นทางการ",
+    emoji:"🏹",
+    type:"category",
+    items: buildLevel3Items(),   // 60 ข้อ
+  },
+  tri_word: {
+    title:"ระดับภาษา 5 ระดับ",
+    sub:"พิธีการ → กันเอง (เป้าสลับ)",
+    emoji:"🎯",
+    type:"level5",
+    items: buildLevel5Items(),   // 50 ข้อ
+  },
+};
+
+/* ---------- 2. STATE ---------- */
+const G = {
+  topicKey:"tri_letter",
+  state:"menu",
+  running:false, paused:false,
+  score:0, hits:0, shots:0,
+  hearts:10, maxHearts:10,
+  time:60, timerId:null,
+  question:null,
+  aim:{ vx:1, vy:0, charged:false },
+  drag:{ active:false, x:0, y:0 },
+  arrows:[],
+  lastShot:0,
+  rafId:null, prevT:0,
+  archerOrigin:{ x:0, y:0 },
+  cameraOn:false,
+  poseAimActive:false,
+  cameraOriginPx:null,        // ตำแหน่งอก (chest) — base ของแนวเล็ง
+  cameraHandPx:null,          // ตำแหน่งปลายมือเล็ง — จุดยิงลูกธนู
+  cameraHeadPx:null,          // ตำแหน่งหัว — ตำแหน่งกล่องคำถาม (smoothed)
+  cameraBodyScale:1,          // norm ความกว้างไหล่ — ใช้ scale คันธนู
+  cameraInZone:true,          // ผู้เล่นอยู่ในโซนเล่นหรือเปล่า (ไม่ข้ามเส้นแบ่ง)
+  // ค่า smoothed สำหรับ render คันธนู (กันสั่น)
+  camBowHandX:null, camBowHandY:null,
+  camBowScale:1, camBowAng:0, camBowAngInit:false,
+  releaseGate:false,
+  countdownTimer:null,
+  startBusy:false,
+};
+
+/* ---------- 3. UI refs ---------- */
+const $ = (s)=>document.querySelector(s);
+const UI = {
+  field:$("#field"), canvas:$("#aimCanvas"),
+  archer:$("#archer"), bowGroup:$("#bowGroup"),
+  arrowNocked:$("#arrowNocked"), cooldownRing:$("#cdRing"),
+  cooldown:$("#cooldown"),
+  targets:document.querySelectorAll(".target"),
+  hudScore:$("#hudScore"), hudTime:$("#hudTime"), hudStreak:$("#hudStreak"),
+  qWord:$("#qWord"), hint:$("#hint"),
+  questionBanner:$("#questionBanner"),
+  menu:$("#menuOverlay"), pause:$("#pauseOverlay"), end:$("#endOverlay"),
+  preload:$("#preloadOverlay"), preloadBar:$("#preloadBar"),
+  preloadPercent:$("#preloadPercent"), preloadTitle:$("#preloadTitle"),
+  guide:$("#guideOverlay"),
+  countdown:$("#countdownOverlay"), countdownNum:$("#countdownNum"),
+  endScore:$("#endScore"), endHits:$("#endHits"), endAcc:$("#endAcc"),
+  endTitle:$("#endTitle"), topicList:$("#topicList"),
+  btnCam:$("#btnCam"), btnMute:$("#btnMute"), btnFs:$("#btnFs"),
+  camBow:$("#camBow"), camBowImg:$("#camBowImg"), zoneWarning:$("#zoneWarning"),
+};
+const ctx = UI.canvas.getContext("2d");
+
+function showOverlay(el){ el.classList.add("show"); }
+function hideOverlay(el){ el.classList.remove("show"); }
+function setHUD(){
+  UI.hudScore.textContent = G.score;
+  UI.hudTime.textContent  = G.time;
+  UI.hudStreak.textContent = G.hearts;
+}
+
+/* ---------- 4. AUDIO MANAGER ---------- */
+const AUDIO_SRC = {
+  bgm:        "image/bgm.mp3",      // เพลงพื้นหลัง — เริ่มเล่นตอนกดเข้าสู่เกม
+  sfxHit:     "image/hit.mp3",      // เสียงเมื่อลูกธนูโดนเป้า (ทั้งถูกและผิด)
+  sfxWrong:   "image/hit.mp3",      // ใช้ตัวเดียวกันกับ hit (ผิดก็ใช้เสียงโดน)
+  sfxShoot:   "image/shot.mp3",     // เสียงตอนปล่อยลูกธนู (ทั้งโหมดปกติและกล้อง)
+  sfxVic:     "image/vic.mp3",      // เสียงตอนยิงถูก (เล่นหลัง sfxHit)
+  sfxWin:     "image/win2.mp3",     // เสียงตอนจบเกม
+  sfxSelect:  "20 เกม-คำศัพท์ vocab happy learn ป.4-6/image/select.mp3",
+};
+const VOL = { bgm:0.35, hit:0.7, wrong:0.7, shoot:0.6, vic:0.8, win:0.85, select:0.6 };
+const AudioMgr = (()=>{
+  const els = {};
+  let muted = false;
+  let attached = false;
+  let masterVol = 1.0;     // volume 0..1 (คูณกับ VOL ของแต่ละเสียง)
+  let preloadDone = false; // ✓ โหลดเสียงครบครั้งแรกแล้ว — ไม่ต้องโหลดอีก
+  function attachSrc(){
+    if (attached) return;
+    attached = true;
+    for (const key in AUDIO_SRC){
+      const el = document.getElementById(key);
+      if (!el) continue;
+      el.src = AUDIO_SRC[key];
+      el.addEventListener("error", ()=>{}, {once:true});
+      els[key] = el;
+    }
+    if (els.bgm) els.bgm.volume = VOL.bgm * masterVol;
+  }
+  function preloadAll(onProgress){
+    attachSrc();
+    // ถ้าเคยโหลดครบแล้ว → resolve ทันที 100% (ไม่โหลดซ้ำ)
+    if (preloadDone){
+      onProgress?.(1, 1);
+      return Promise.resolve();
+    }
+    const list = Object.keys(els);
+    let done = 0;
+    return Promise.all(list.map(k=> new Promise(res=>{
+      const el = els[k];
+      let settled = false;
+      const fin = ()=>{ if(settled) return; settled = true; done++; onProgress?.(done, list.length); res(); };
+      el.addEventListener("canplaythrough", fin, {once:true});
+      el.addEventListener("loadeddata",     fin, {once:true});
+      el.addEventListener("error",          fin, {once:true});
+      try{ el.load(); }catch(_){}
+      setTimeout(fin, 2500);
+    }))).then(()=>{ preloadDone = true; });
+  }
+  function isPreloaded(){ return preloadDone; }
+  function play(key, vol){
+    if (muted) return;       // mute ตอนนี้ครอบคลุมทั้งหมด ไม่ใช่แค่ bgm
+    const el = els[key];
+    if (!el || !el.src) return;
+    try{
+      if (key === "bgm"){
+        el.volume = VOL.bgm * masterVol;
+        el.play()?.catch(()=>{});
+      } else {
+        const n = el.cloneNode();
+        const baseVol = (typeof vol === "number") ? vol : (VOL[key.replace("sfx","").toLowerCase()] ?? 0.7);
+        n.volume = baseVol * masterVol;
+        n.play()?.catch(()=>{});
+      }
+    }catch(_){}
+  }
+  function stop(key){
+    const el = els[key];
+    if (!el) return;
+    try{ el.pause(); el.currentTime = 0; }catch(_){}
+  }
+  function setMuted(m){
+    muted = !!m;
+    if (els.bgm) els.bgm.muted = muted;
+    // เมื่อ unmute: ถ้า BGM ถูก pause อยู่ (เพราะเคยถูกหยุด/โดน browser pause)
+    // ให้ลอง resume กลับมาเล่นต่อ — กันบั๊กที่กด mute แล้ว unmute แล้วเพลงพื้นหลังหาย
+    if (!muted && els.bgm && els.bgm.src && els.bgm.paused){
+      try{ els.bgm.play()?.catch(()=>{}); }catch(_){}
+    }
+  }
+  function isMuted(){ return muted; }
+  function setVolume(v){
+    masterVol = Math.max(0, Math.min(1, v));
+    if (els.bgm) els.bgm.volume = VOL.bgm * masterVol;
+  }
+  function getVolume(){ return masterVol; }
+  return { attachSrc, preloadAll, isPreloaded, play, stop, setMuted, isMuted, setVolume, getVolume };
+})();
+
+/* ---------- 5. CANVAS / FIT ---------- */
+function fitCanvas(){
+  const r = UI.field.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  UI.canvas.width  = r.width  * dpr;
+  UI.canvas.height = r.height * dpr;
+  UI.canvas.style.width  = r.width + "px";
+  UI.canvas.style.height = r.height + "px";
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const ar = UI.archer.getBoundingClientRect();
+  G.archerOrigin.x = ar.left - r.left + ar.width * 0.786;
+  G.archerOrigin.y = ar.top  - r.top  + ar.height * 0.36;     /* ขยับขึ้นจาก .44 */
+}
+// debounce resize — กัน fitCanvas (ซึ่งอ่าน getBoundingClientRect หลายครั้ง = reflow)
+// ทำงานรัวๆ ตอนหมุนจอ/ปรับขนาดบนมือถือ ช่วยลดอาการหน่วง
+let _resizeTimer = null;
+function onResizeDebounced(){
+  if (_resizeTimer) clearTimeout(_resizeTimer);
+  _resizeTimer = setTimeout(()=>{ _resizeTimer = null; fitCanvas(); }, 120);
+}
+window.addEventListener("resize", onResizeDebounced);
+window.addEventListener("orientationchange", onResizeDebounced);
+
+/* ---------- 6. EFFECTS ---------- */
+function flashFloater(x, y, text, good){
+  const el = document.createElement("div");
+  el.className = "floater " + (good ? "good" : "bad");
+  el.textContent = text;
+  el.style.left = x + "px"; el.style.top = y + "px";
+  UI.field.appendChild(el);
+  setTimeout(()=>el.remove(), 1100);
+}
+
+/* ============================================================
+ *  Question bubble positioning
+ *  - โหมดปกติ: ลอยอยู่บนหัวนักธนู (ใช้ตำแหน่ง archer ใน field)
+ *  - โหมดกล้อง: ลอยอยู่บนหัวคน (ใช้ cameraHeadPx ที่ smoothed แล้ว)
+ * ========================================================== */
+const BUBBLE_OFFSET_Y = 110;                 // สูงจากหัวกี่ px (ระยะลอย — เผื่อไม่บังหัว)
+const BUBBLE_DEADZONE_PX = 2;                // ไม่ขยับถ้าระยะน้อยกว่านี้ (กันสั่น)
+let bubbleCurX = null, bubbleCurY = null;    // ตำแหน่งปัจจุบันที่ลอย (ค่าจริง)
+
+/* ============================================================
+ *  Camera bow (โหมดกล้อง) — วาด SVG เกาะมือเล็ง
+ *  - center = ตำแหน่งมือเล็ง (G.cameraHandPx)
+ *  - rotation = ทิศ aim (atan2 ของ aim vector)
+ *  - scale = อิงตามขนาด body (shoulder width)
+ *  - หมุนให้คันธนูหันด้านเปิด (สาย) ไปทางเป้า
+ * ========================================================== */
+function updateCamBow(){
+  if (!UI.camBow) return;
+  const shouldShow = G.cameraOn && G.cameraInZone && G.poseAimActive
+                  && G.cameraHandPx && G.cameraOriginPx;
+  if (!shouldShow){
+    UI.camBow.classList.remove("show");
+    UI.camBow.classList.remove("firing");
+    // reset smoothed state เมื่อซ่อน → ไม่ให้ snap จากค่าเดิมเมื่อแสดงใหม่
+    G.camBowHandX = G.camBowHandY = null;
+    G.camBowAngInit = false;
+    // กลับไปแสดง bow1 (ก่อนยิง) เมื่อซ่อน
+    if (UI.camBowImg && !UI.camBowImg.src.endsWith("bow1.png")){
+      UI.camBowImg.src = "image/bow1.png";
+    }
+    return;
+  }
+  UI.camBow.classList.add("show");
+  // ถ้าไม่ได้อยู่ในสถานะ firing → ใช้ bow1.png
+  if (!UI.camBow.classList.contains("firing") && UI.camBowImg
+      && !UI.camBowImg.src.endsWith("bow1.png")){
+    UI.camBowImg.src = "image/bow1.png";
+  }
+  // ── SMOOTHING (EMA) — กันคันธนูสั่นเพราะ pose tracking กระตุก ──
+  const targetX = G.cameraHandPx.x;
+  const targetY = G.cameraHandPx.y;
+  const targetScale = Math.max(0.6, Math.min(2.0, G.cameraBodyScale || 1));
+  let targetAng = Math.atan2(G.aim.vy, G.aim.vx) * 180 / Math.PI;
+  // ค่า α ยิ่งน้อย ยิ่งนุ่ม (กรองมาก) ยิ่งมาก ยิ่งตอบสนองเร็ว
+  const ALPHA_POS   = 0.30;   // ตำแหน่ง — นุ่มปานกลาง
+  const ALPHA_SCALE = 0.12;   // ขนาด — นุ่มมาก (ไหล่ขยับ → ขนาดไม่ควรเด้ง)
+  const ALPHA_ANG   = 0.35;   // มุม — ตอบสนองดีนิดเพื่อให้เล็งทัน
+  if (G.camBowHandX === null){
+    // ครั้งแรก: snap ตรงเลย
+    G.camBowHandX = targetX; G.camBowHandY = targetY;
+    G.camBowScale = targetScale;
+  } else {
+    G.camBowHandX += (targetX - G.camBowHandX) * ALPHA_POS;
+    G.camBowHandY += (targetY - G.camBowHandY) * ALPHA_POS;
+    G.camBowScale += (targetScale - G.camBowScale) * ALPHA_SCALE;
+  }
+  // มุม — ต้องแก้ wrap-around ที่ ±180° (กันธนูหมุนรอบ)
+  if (!G.camBowAngInit){
+    G.camBowAng = targetAng;
+    G.camBowAngInit = true;
+  } else {
+    let diff = targetAng - G.camBowAng;
+    while (diff > 180) diff -= 360;
+    while (diff < -180) diff += 360;
+    G.camBowAng += diff * ALPHA_ANG;
+  }
+
+  const hx = G.camBowHandX, hy = G.camBowHandY;
+  const ang = G.camBowAng;
+  // ขนาด — เพิ่ม 20% จาก 685 → 822
+  const size = 822 * G.camBowScale;
+  UI.camBow.style.width  = size + "px";
+  UI.camBow.style.height = size + "px";
+  UI.camBow.style.left = (hx - size/2) + "px";
+  UI.camBow.style.top  = (hy - size/2) + "px";
+  UI.camBow.style.transform = `rotate(${ang}deg)`;
+}
+
+function flashBowFire(){
+  if (!UI.camBow) return;
+  UI.camBow.classList.add("firing");
+  // สลับเป็น bow2.png (หลังยิง — สายคืนตัว) ระหว่าง animation
+  if (UI.camBowImg) UI.camBowImg.src = "image/bow2.png";
+  setTimeout(()=>{
+    UI.camBow.classList.remove("firing");
+    // คืน bow1.png (พร้อมยิงครั้งต่อไป)
+    if (UI.camBowImg) UI.camBowImg.src = "image/bow1.png";
+  }, 250);
+}
+
+function updateZoneWarning(){
+  if (!UI.zoneWarning) return;
+  const show = G.cameraOn && !G.cameraInZone && G.running && !G.paused;
+  if (show){
+    UI.zoneWarning.classList.add("show");
+    document.body.classList.add("zone-warn");
+  } else {
+    UI.zoneWarning.classList.remove("show");
+    document.body.classList.remove("zone-warn");
+  }
+}
+
+function positionQuestionBubble(){
+  if (!UI.questionBanner) return;
+  let targetX, targetY;
+  if (G.cameraOn && G.cameraHeadPx){
+    // โหมดกล้อง — ใช้ตำแหน่งหัวคนจริง
+    // anchor = ด้านล่างกล่อง → targetY = ด้านล่างกล่องอยู่เหนือหัว BUBBLE_OFFSET_Y px
+    targetX = G.cameraHeadPx.x;
+    targetY = G.cameraHeadPx.y - BUBBLE_OFFSET_Y;
+    G._lastHeadSeenT = performance.now();      // จำเวลาที่เห็นหัวล่าสุด
+    UI.questionBanner.classList.remove("hidden");
+  } else if (G.cameraOn){
+    // กล้องเปิดแต่หาคนไม่เจอชั่วคราว — ค้างตำแหน่งเดิมไว้ก่อน (grace 500ms)
+    // กันกล่องกระพริบ/หาย เวลา detection หลุดเฟรมสองเฟรมบนเครื่องสเปคต่ำ
+    const sinceSeen = performance.now() - (G._lastHeadSeenT || 0);
+    if (sinceSeen > 500){
+      UI.questionBanner.classList.add("hidden");
+    }
+    return;                                     // ไม่ขยับ — คงตำแหน่งล่าสุด
+  } else {
+    // โหมดปกติ — ใช้ตำแหน่งนักธนู
+    const ar = UI.archer.getBoundingClientRect();
+    targetX = ar.left + ar.width * 0.50;
+    // หัวจริงอยู่ลึกจากขอบบนกรอบ ~19% (มีคันธนู/ขนนกชูเหนือหัว)
+    // วางด้านล่างกล่องให้อยู่เหนือหัวเล็กน้อย (~8px) ไม่ลอยสูงเกิน
+    targetY = ar.top + ar.height * 0.19 - 8;
+    UI.questionBanner.classList.remove("hidden");
+  }
+  // กันออกนอกจอบน — anchor=bottom → ด้านล่างกล่องต้องอยู่ใต้ขอบบน อย่างน้อย = ความสูงกล่อง + 12
+  const bbRect = UI.questionBanner.getBoundingClientRect();
+  const minY = bbRect.height + 12;
+  if (targetY < minY) targetY = minY;
+  // กันออกนอกจอซ้าย/ขวา
+  const halfW = bbRect.width/2 + 8;
+  if (targetX < halfW) targetX = halfW;
+  if (targetX > innerWidth - halfW) targetX = innerWidth - halfW;
+
+  // dead-zone — ถ้าขยับน้อยกว่า threshold ไม่ต้องอัพเดท (กันสั่น)
+  if (bubbleCurX !== null && bubbleCurY !== null){
+    if (Math.abs(targetX - bubbleCurX) < BUBBLE_DEADZONE_PX &&
+        Math.abs(targetY - bubbleCurY) < BUBBLE_DEADZONE_PX){
+      return;
+    }
+  }
+  bubbleCurX = targetX;
+  bubbleCurY = targetY;
+  UI.questionBanner.style.left = targetX + "px";
+  UI.questionBanner.style.top  = targetY + "px";
+}
+
+function sparks(x, y){
+  const colors = ["#f3b13f","#e26a4f","#5aa6c4","#7bb274","#ffffff"];
+  for(let i=0;i<10;i++){
+    const s = document.createElement("div");
+    s.className = "spark";
+    s.style.left = x + "px"; s.style.top = y + "px";
+    s.style.background = colors[i%colors.length];
+    const ang = Math.random()*Math.PI*2;
+    const dist = 60 + Math.random()*60;
+    s.style.setProperty("--dx", Math.cos(ang)*dist + "px");
+    s.style.setProperty("--dy", Math.sin(ang)*dist + "px");
+    UI.field.appendChild(s);
+    setTimeout(()=>s.remove(), 850);
+  }
+}
+function shakeField(){
+  UI.field.animate(
+    [{transform:"translate(0,0)"},{transform:"translate(-6px,3px)"},{transform:"translate(5px,-2px)"},{transform:"translate(0,0)"}],
+    {duration:240, easing:"ease-out"}
+  );
+}
+
+/* ---------- 7. AIM (drag + click-to-shoot) ---------- */
+function pointerPos(e){
+  const r = UI.field.getBoundingClientRect();
+  const p = (e.touches && e.touches[0]) || e;
+  return { x:p.clientX - r.left, y:p.clientY - r.top };
+}
+function onDragStart(e){
+  if(!G.running || G.paused) return;
+  // ผู้เล่นแตะ/ลากเมาส์ = override pose ทันที (กันค้างเคส pose ส่ง active ค้าง)
+  if(G.poseAimActive){ G.poseAimActive = false; }
+  G.drag.active = true;
+  const p = pointerPos(e);
+  G.drag.x = p.x; G.drag.y = p.y;
+  updateAimFromPoint(p);
+}
+function onDragMove(e){
+  if(!G.drag.active) return;
+  if(e.cancelable) e.preventDefault();
+  const p = pointerPos(e);
+  G.drag.x = p.x; G.drag.y = p.y;
+  updateAimFromPoint(p);
+}
+function onDragEnd(e){
+  if(!G.drag.active) return;
+  G.drag.active = false;
+  // ปล่อย = ยิงในโหมดปกติ (ไม่อยู่ในโหมดกล้อง)
+  if (G.running && !G.paused && !G.cameraOn){
+    fireArrow();
+  }
+  drawAim();
+}
+function updateAimFromPoint(p){
+  const ox = G.archerOrigin.x, oy = G.archerOrigin.y;
+  let dx = p.x - ox, dy = p.y - oy;
+  if(dx < 20) dx = 20;
+  const mag = Math.hypot(dx,dy);
+  G.aim.vx = dx / mag;
+  G.aim.vy = dy / mag;
+  G.aim.charged = mag > 30;
+  applyBowAngle();
+  drawAim();
+}
+function applyBowAngle(){
+  const angle = Math.atan2(G.aim.vy, G.aim.vx) * 180/Math.PI;
+  UI.bowGroup.style.transform = `rotate(${Math.max(-45, Math.min(45, angle))}deg)`;
+}
+function drawAim(){
+  const w = UI.canvas.width / (window.devicePixelRatio||1);
+  const h = UI.canvas.height/ (window.devicePixelRatio||1);
+  ctx.clearRect(0,0,w,h);
+
+  // ซ่อนเส้นไกด์เล็งโหมดปิดกล้อง
+  return;
+
+  if(!G.running || G.paused) return;
+  // โหมดกล้อง: เส้นเล็งวาดบน camCanvas ใน drawPoseHud (เส้นเดียว ล็อกกับแขนจริง)
+  // → ที่นี่ไม่ต้องวาด ป้องกันเส้นซ้อน
+  if (G.cameraOn) return;
+
+  // โหมดปกติ: วาดเส้นเล็งจาก archer
+  const ox = G.archerOrigin.x, oy = G.archerOrigin.y;
+
+  const active = G.drag.active;
+  const len = active ? 320 : 280;
+  ctx.save();
+  ctx.setLineDash([6,10]);
+  ctx.lineWidth = active ? 4 : 2;
+  ctx.strokeStyle = active ? "rgba(226,106,79,.85)" : "rgba(43,33,24,.35)";
+  ctx.beginPath();
+  ctx.moveTo(ox, oy);
+  ctx.lineTo(ox + G.aim.vx*len, oy + G.aim.vy*len);
+  ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(ox + G.aim.vx*len, oy + G.aim.vy*len);
+  ctx.strokeStyle = active ? "rgba(226,106,79,.9)" : "rgba(43,33,24,.3)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0,0, 10, 0, Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-14,0); ctx.lineTo(14,0); ctx.moveTo(0,-14); ctx.lineTo(0,14); ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- 8. POSE-AIM API (เรียกจาก pose script) ---------- */
+/**
+ * vx, vy   : ทิศจาก chest → wrist (normalized)
+ * active   : true เมื่อแขนชี้ออกได้ระยะ (ท่าเตรียม)
+ * originX, originY : ตำแหน่งอกในจอ (px)
+ * handX, handY     : ตำแหน่งปลายมือเล็ง (px)   — จุดยิงและตำแหน่งคันธนู
+ * bodyScale        : ขนาดของผู้เล่น (1 = ไหล่กว้าง ~240px)
+ * inZone           : ผู้เล่นอยู่ในโซนเล่นหรือเปล่า (false = ข้ามเส้นแบ่ง)
+ */
+window.__poseAim = function(vx, vy, active, originX, originY, handX, handY, bodyScale, inZone){
+  if (!G.running || G.paused){
+    G.poseAimActive = false;
+    G.cameraOriginPx = null;
+    G.cameraHandPx = null;
+    return;
+  }
+  // อัพเดท bodyScale + inZone เสมอ (ไม่ขึ้นกับ active)
+  if (typeof bodyScale === "number" && isFinite(bodyScale) && bodyScale > 0){
+    G.cameraBodyScale = Math.max(0.3, Math.min(2.5, bodyScale));
+  }
+  if (typeof inZone === "boolean"){
+    G.cameraInZone = inZone;
+  }
+  // ถ้าอยู่นอกโซน → ไม่ให้เล็ง/ยิง
+  if (G.cameraOn && !G.cameraInZone){
+    G.poseAimActive = false;
+    return;
+  }
+  // ถ้าผู้เล่นกำลังแตะจอ → เมาส์ชนะ
+  if (G.drag.active){
+    G.poseAimActive = false;
+    return;
+  }
+  G.poseAimActive = !!active;
+  // อัพเดทตำแหน่ง origin + hand เสมอเมื่อมีค่า (เพื่อให้ HUD/บูชวาดได้ถูกแม้ inactive ชั่วครู่)
+  if (typeof originX === "number" && typeof originY === "number"){
+    G.cameraOriginPx = { x:originX, y:originY };
+  }
+  if (typeof handX === "number" && typeof handY === "number"){
+    G.cameraHandPx = { x:handX, y:handY };
+  }
+  if (active){
+    if (!isFinite(vx) || !isFinite(vy)) return;
+    if (vx < 0.05) vx = 0.05;          // กันยิงย้อนหลังตัว
+    const m = Math.hypot(vx, vy) || 1;
+    G.aim.vx = vx / m;
+    G.aim.vy = vy / m;
+    G.aim.charged = true;
+    applyBowAngle();
+  }
+};
+
+/**
+ * เรียกเมื่อระบบกล้องตรวจจับท่า "ปล่อยลูกธนู" (มืออีกข้างยกถึง/สูงกว่าศีรษะ)
+ * ต้องการ edge-trigger: ผู้เล่นต้องลดมือลงก่อน แล้วยกใหม่ ถึงจะยิงครั้งถัดไป
+ */
+window.__poseRelease = function(){
+  if (!G.running || G.paused) return false;
+  if (!G.cameraInZone) return false;            // อยู่นอกโซน → ไม่ยิง
+  if (!G.poseAimActive) return false;
+  const fired = fireArrow();
+  if (fired) flashBowFire();
+  return fired;
+};
+
+/**
+ * ส่งตำแหน่งหัว (px) สำหรับวางกล่องคำถามในโหมดกล้อง
+ * pose script ทำ smoothing ก่อนแล้ว
+ */
+window.__poseHead = function(x, y){
+  if (typeof x === "number" && typeof y === "number" && isFinite(x) && isFinite(y)){
+    G.cameraHeadPx = { x, y };
+  } else {
+    G.cameraHeadPx = null;
+  }
+};
+
+/* ---------- 9. SHOOTING ---------- */
+function fireArrow(originX, originY){
+  if(!G.running || G.paused) return false;
+  // cooldown สั้นๆ กันคลิกรัวๆ
+  const now = performance.now();
+  if (now - G.lastShot < 250) return false;
+
+  // ถ้าไม่ระบุ origin → ใช้ปลายมือ (โหมดกล้อง) หรือ archer (โหมดปกติ)
+  // ลูกธนูถูก append เข้า UI.field — ใช้พิกัด "ภายใน field"
+  // cameraHandPx เป็นพิกัด viewport (fixed) → ต้องลบ field rect offset
+  let ox, oy;
+  const inCameraMode = G.cameraOn && G.cameraHandPx;
+  if (typeof originX === "number" && typeof originY === "number"){
+    ox = originX; oy = originY;
+  } else if (inCameraMode){
+    const fr = UI.field.getBoundingClientRect();
+    ox = G.cameraHandPx.x - fr.left;
+    oy = G.cameraHandPx.y - fr.top;
+  } else {
+    ox = G.archerOrigin.x; oy = G.archerOrigin.y;
+  }
+
+  G.shots++;
+  // โหมดกล้อง: ลูกธนูใหญ่ + เร็วขึ้น (เพราะระยะไกลกว่า)
+  const speed = inCameraMode ? 1.6 : 1.1;
+  const a = {
+    x:ox, y:oy,
+    vx:G.aim.vx * speed, vy:G.aim.vy * speed,
+    dead:false, el:document.createElement("div"),
+  };
+
+a.el.className = inCameraMode ? "arrow big" : "arrow";
+a.el.innerHTML = `<svg viewBox="0 0 90 14"><line x1="6" y1="7" x2="78" y2="7" stroke="#7a4a1f" stroke-width="3"/><polygon points="84,7 74,2 74,12" fill="#2b2118"/><polygon points="6,7 0,2 0,12" fill="#e26a4f"/><polygon points="6,7 2,4 2,10" fill="#fff"/></svg>`;
+
+// กันลูกธนูแว๊บที่มุมซ้ายบน:
+// ต้อง set ตำแหน่งเริ่มต้นก่อน append เข้า DOM
+const startAngle = Math.atan2(a.vy, a.vx) * 180 / Math.PI;
+a.el.style.transform = `translate(${a.x-4}px, ${a.y-7}px) rotate(${startAngle}deg)`;
+
+UI.field.appendChild(a.el);
+G.arrows.push(a);
+  UI.arrowNocked.style.opacity = 0;
+  setTimeout(()=>{ UI.arrowNocked.style.opacity = 1; }, 250);
+  AudioMgr.play("sfxShoot");
+  G.lastShot = now;
+  // แสดง cooldown ring (โหมดปกติเท่านั้น — โหมดกล้องไม่ต้องมีคันธนูการ์ตูน)
+  if (!G.cameraOn && UI.cooldown){
+    UI.cooldown.classList.add("show");
+  }
+  return true;
+}
+function updateArrows(dt){
+  const r = UI.field.getBoundingClientRect();
+  for(const a of G.arrows){
+    if(a.dead) continue;
+    a.x += a.vx * dt;
+    a.y += a.vy * dt;
+    // ยิงตรง ไม่มี gravity
+    const angle = Math.atan2(a.vy, a.vx) * 180/Math.PI;
+    a.el.style.transform = `translate(${a.x-4}px, ${a.y-7}px) rotate(${angle}deg)`;
+    if(a.x < -40 || a.x > r.width + 40 || a.y < -40 || a.y > r.height + 80){
+      a.dead = true; a.el.remove(); continue;
+    }
+    const hit = hitTestTargets(a.x, a.y);
+    if(hit){
+      a.dead = true;
+      a.el.style.transition = "opacity .25s ease .2s";
+      setTimeout(()=>{ a.el.style.opacity = 0; setTimeout(()=>a.el.remove(), 280); }, 100);
+      handleHit(hit, a.x, a.y);
+    }
+  }
+  G.arrows = G.arrows.filter(a=>!a.dead || a.el.parentNode);
+}
+
+/* ---------- 10. COLLISION ---------- */
+function hitTestTargets(x, y){
+  const fr = UI.field.getBoundingClientRect();
+  for(const t of UI.targets){
+    // ใช้ rings (วงกลมจริง) แทน target wrapper เพราะ wrapper รวม label และขาตั้ง
+    const ring = t.querySelector(".rings");
+    const tr = (ring || t).getBoundingClientRect();
+    const cx = tr.left - fr.left + tr.width/2;
+    const cy = tr.top  - fr.top  + tr.height/2;
+    const radius = Math.min(tr.width, tr.height)/2 * 0.92;
+    const d = Math.hypot(x-cx, y-cy);
+    if(d <= radius) return { target:t, cx, cy, dist:d };
+  }
+  return null;
+}
+function handleHit(hit, hx, hy){
+  const isCorrect = hit.target.dataset.correct === "1";
+  if(isCorrect){
+    G.score += 10;
+    G.hits++;
+    hit.target.classList.add("correct-flash");
+    flashFloater(hit.cx, hit.cy-40, "ถูกต้อง!", true);
+    sparks(hx, hy);
+    AudioMgr.play("sfxHit");
+    // เล่นเสียง vic ต่อท้าย hit (ฉลองตอนยิงถูก)
+    setTimeout(()=>AudioMgr.play("sfxVic"), 180);
+    setTimeout(()=>hit.target.classList.remove("correct-flash"), 650);
+    setTimeout(()=>{ if (G.running) nextQuestion(); }, 550);
+  }else{
+    // ผิด → ลดหัวใจ
+    G.hearts = Math.max(0, G.hearts - 1);
+    hit.target.classList.add("wrong-flash");
+    flashFloater(hit.cx, hit.cy-40, "-1 ❤", false);
+    shakeField();
+    AudioMgr.play("sfxWrong");
+    // เด้ง HUD pill หัวใจ ให้รู้ตัวว่าเสีย
+    const pill = document.querySelector(".pill.streak");
+    if (pill){
+      pill.classList.add("hurt");
+      setTimeout(()=>pill.classList.remove("hurt"), 500);
+    }
+    setTimeout(()=>hit.target.classList.remove("wrong-flash"), 560);
+    if (G.hearts <= 0){
+      // จบเกมทันที (delay เล็กน้อยเพื่อให้ได้เห็น flash)
+      setTimeout(()=>{ if (G.running) endGame("nohearts"); }, 700);
+    }
+  }
+  setHUD();
+}
+
+/* ---------- 11. ROUNDS ---------- */
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1; i>0; i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+function nextQuestion(){
+  const topic = TOPICS[G.topicKey];
+  // เลือก item ใหม่โดยไม่ซ้ำกับโจทย์ล่าสุด (ถ้าทำได้)
+  let item = topic.items[Math.floor(Math.random()*topic.items.length)];
+  if (G.question && topic.items.length > 1){
+    let tries = 0;
+    while (item.q === G.question.q && tries < 8){
+      item = topic.items[Math.floor(Math.random()*topic.items.length)];
+      tries++;
+    }
+  }
+  G.question = item;
+  UI.qWord.textContent = item.q;
+  // บังคับความกว้างกล่อง ≥ ความสูง (กล่องไม่ผอมเกินไป)
+  requestAnimationFrame(()=>{
+    if (!UI.questionBanner) return;
+    UI.questionBanner.style.minWidth = "";
+    const r = UI.questionBanner.getBoundingClientRect();
+    if (r.height > r.width){
+      UI.questionBanner.style.minWidth = r.height + "px";
+    }
+  });
+
+  // ────────────────────────────────────────────────────────────
+  // สลับ logic การกำหนดเป้าตามประเภทด่าน:
+  //   "category" (ด่าน 1) — ตำแหน่งเป้าตายตัว high/mid/low
+  //   "level5"   (ด่าน 2) — สุ่ม 1 ถูก + 2 หลอก (ห่าง ≥ 2 ขั้น) + สลับตำแหน่ง
+  // ────────────────────────────────────────────────────────────
+  const palMap = {           // สีตาม slot (ตำแหน่งเป้า) เหมือนเดิมไม่ว่าโหมดไหน
+    high:"#5aa6c4",          // บน  — ฟ้า
+    mid: "#e26a4f",          // กลาง — ส้ม
+    low: "#7bb274",          // ล่าง — เขียว
+  };
+  const slots = ["high","mid","low"];
+
+  // เตรียม "ป้ายข้อความ" ที่จะแปะแต่ละ slot และ "ป้ายของคำตอบที่ถูก"
+  let slotLabels;            // [labelTopSlot, labelMidSlot, labelBotSlot]
+  let correctLabel;          // ป้ายที่ตรงกับคำตอบ
+
+  if (topic.type === "level5"){
+    // ด่าน 5 ระดับ — สุ่มเป้าหลอก 2 ตัวที่ห่างจากคำตอบ ≥ 2 ขั้น
+    correctLabel = item.c;
+    const correctIdx = LEVEL5_ORDER.indexOf(correctLabel);
+    // หาระดับที่ห่าง ≥ 2 (เพื่อลดความสับสน)
+    let farLevels = LEVEL5_ORDER.filter((_, i)=> Math.abs(i - correctIdx) >= 2);
+    // กันกรณีเหลือ < 2 ตัว (ทฤษฎีเป็นไปไม่ได้กับ 5 ระดับ แต่กันไว้)
+    if (farLevels.length < 2){
+      const others = LEVEL5_ORDER.filter(l=> l !== correctLabel);
+      farLevels = others;
+    }
+    // สุ่ม 2 ตัวจาก farLevels
+    const shuffledFar = farLevels.slice();
+    for (let i = shuffledFar.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffledFar[i], shuffledFar[j]] = [shuffledFar[j], shuffledFar[i]];
+    }
+    const distractors = shuffledFar.slice(0, 2);
+    // รวม 3 ตัว = ถูก + หลอก 2 → shuffle ตำแหน่ง
+    slotLabels = [correctLabel, ...distractors];
+    for (let i = slotLabels.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [slotLabels[i], slotLabels[j]] = [slotLabels[j], slotLabels[i]];
+    }
+  } else {
+    // ด่าน 3 ระดับ (category) — ป้ายตายตัวตาม slot
+    slotLabels = slots.map(s=> CATEGORY_LABELS[s]);
+    correctLabel = CATEGORY_LABELS[item.c];
+  }
+
+  // toggle class ที่ body เพื่อให้ CSS รู้ว่าเป็น mode ข้อความยาว
+  // (รองรับประโยคยาวใน .qword + ระดับยาวใน .target .label)
+  document.body.classList.add("topic-mode-text");
+
+  UI.targets.forEach((t, idx)=>{
+    const slot = slots[idx];
+    const labelText = slotLabels[idx];
+    t.querySelector(".label").textContent = labelText;
+    t.dataset.correct = (labelText === correctLabel) ? "1" : "0";
+    t.dataset.cat = slot;
+    // สีตาม slot (ตำแหน่งเป้า) — high=ฟ้า, mid=ส้ม, low=เขียว
+    const c = palMap[slot];
+    const ring = t.querySelector(".rings");
+    ring.style.background = `radial-gradient(circle at 50% 50%,
+  ${c} 0 28%,
+  #fff 28% 46%,
+  ${c} 46% 64%,
+  #fff 64% 82%,
+  ${c} 82% 100%)`;
+  });
+}
+
+/* ---------- 12. GAME LOOP / TIMER ---------- */
+function loop(t){
+  if(!G.running){ G.rafId = null; return; }
+  const dt = Math.min(40, t - G.prevT);
+  G.prevT = t;
+  if(!G.paused){
+    // cooldown ring แสดงความพร้อมยิง (0→1 ใน 250ms หลังยิง) — ซ่อนเมื่อ full
+    const sinceShot = t - G.lastShot;
+    const ratio = Math.min(1, sinceShot / 250);
+    UI.cooldownRing.style.strokeDashoffset = (1 - ratio) * 163.36;
+    if (UI.cooldown && sinceShot >= 250){
+      UI.cooldown.classList.remove("show");
+    }
+    updateArrows(dt);
+    drawAim();
+    positionQuestionBubble();
+    updateCamBow();
+    updateZoneWarning();
+  }
+  G.rafId = requestAnimationFrame(loop);
+}
+function startTimer(){
+  clearInterval(G.timerId);
+  G.timerId = setInterval(()=>{
+    if(G.paused) return;
+    G.time--;
+    setHUD();
+    if(G.time <= 0) endGame("timeout");
+  }, 1000);
+}
+
+/* ---------- 13. PRELOAD + COUNTDOWN + START ---------- */
+/* ---------- BACKGROUND (สุ่ม bg1-bg4.png ขณะเล่น) ---------- */
+function applyRandomGameBackground(){
+  const n = 1 + Math.floor(Math.random() * 4);     // 1..4
+  const app = document.getElementById("app");
+  if (app){
+    app.style.backgroundImage = `url("image/bg${n}.png")`;
+  }
+  document.body.classList.add("in-game");
+  return n;
+}
+// เก็บแคชรูป bg ที่เคยโหลดสำเร็จแล้ว — ไม่ต้องโหลดซ้ำ
+const _bgImageCache = new Set();
+function preloadBgImage(n){
+  // ถ้าเคยโหลดสำเร็จแล้ว → resolve ทันที (browser HTTP cache ก็มีอยู่แล้ว แต่ skip overhead)
+  if (_bgImageCache.has(n)) return Promise.resolve();
+  // โหลดรูป bg ล่วงหน้าให้พร้อมแสดงทันทีเมื่อ apply
+  return new Promise(resolve=>{
+    const img = new Image();
+    img.onload = ()=>{ _bgImageCache.add(n); resolve(); };
+    img.onerror = ()=>resolve();
+    img.src = `image/bg${n}.png`;
+  });
+}
+function isBgImageCached(n){ return _bgImageCache.has(n); }
+function clearGameBackground(){
+  const app = document.getElementById("app");
+  if (app){
+    app.style.backgroundImage = "";
+  }
+  document.body.classList.remove("in-game");
+}
+
+async function startSequence(){
+  if (G.startBusy) return;
+  G.startBusy = true;
+  AudioMgr.play("sfxSelect");
+
+  AudioMgr.attachSrc();
+
+  // เลือก bg ของด่าน
+  const bgN = 1 + Math.floor(Math.random() * 4);
+
+  // ถ้าทุกอย่างโหลดเสร็จแล้วจากครั้งก่อน (เสียง + รูป bg ตัวที่เลือก) — ข้ามหน้า preload เลย
+  const everythingCached = AudioMgr.isPreloaded() && isBgImageCached(bgN);
+
+  if (everythingCached){
+    hideOverlay(UI.menu);
+    hideOverlay(UI.end);
+    // ไม่โชว์ preloadOverlay เลย — ข้ามไปขั้น apply bg + guide ทันที
+  } else {
+    showOverlay(UI.preload);
+    hideOverlay(UI.menu);
+    hideOverlay(UI.end);
+    UI.preloadBar.style.width = "0%";
+    UI.preloadPercent.textContent = "0%";
+    UI.preloadTitle.textContent = "กำลังเตรียมอุปกรณ์ยิงธนู…";
+
+    // preload รูปคู่ไปกับเสียง
+    await Promise.all([
+      AudioMgr.preloadAll((done,total)=>{
+        const pct = Math.round(done/Math.max(1,total) * 100);
+        UI.preloadBar.style.width = pct + "%";
+        UI.preloadPercent.textContent = pct + "%";
+      }),
+      preloadBgImage(bgN),
+    ]);
+
+    UI.preloadBar.style.width = "100%";
+    UI.preloadPercent.textContent = "100%";
+    await new Promise(r=>setTimeout(r, 200));
+    hideOverlay(UI.preload);
+  }
+
+  // apply bg ของด่าน ทันที — guide + countdown + เกม จะเห็น bg เดียวกัน
+  const app = document.getElementById("app");
+  if (app) app.style.backgroundImage = `url("image/bg${bgN}.png")`;
+  document.body.classList.add("in-game");
+  G.selectedBgN = bgN;          // เก็บไว้ใช้ใน realStartGame
+
+  // โชว์หน้า guide ก่อน — รอผู้เล่นกด "เริ่มเกม"
+  await showGuideAndWait();
+
+  await runCountdown();
+  realStartGame();
+  G.startBusy = false;
+}
+
+/* รอผู้เล่นกด "เริ่มเกม" ในหน้า guide — return Promise ที่จะ resolve เมื่อกด */
+function showGuideAndWait(){
+  return new Promise(resolve=>{
+    syncGuideCameraButton();
+    showOverlay(UI.guide);
+    const btnStart  = document.getElementById("btnGuideStart");
+    const btnCamera = document.getElementById("btnGuideCamera");
+    const onStart = ()=>{
+      btnStart.removeEventListener("click", onStart);
+      btnCamera?.removeEventListener("click", onCamera);
+      hideOverlay(UI.guide);
+      AudioMgr.play("sfxSelect");
+      resolve();
+    };
+    const onCamera = ()=>{
+      AudioMgr.play("sfxSelect");
+      if (typeof window.__toggleCamera === "function"){
+        window.__toggleCamera();
+        // sync ป้ายปุ่มหลัง toggle (camera state อัพเดทแบบ async นิดนึง)
+        setTimeout(syncGuideCameraButton, 250);
+        setTimeout(syncGuideCameraButton, 700);
+      }
+    };
+    btnStart.addEventListener("click", onStart);
+    btnCamera?.addEventListener("click", onCamera);
+  });
+}
+function syncGuideCameraButton(){
+  const btn = document.getElementById("btnGuideCamera");
+  if (!btn) return;
+  const camOn = !!(window.__game && window.__game.G && window.__game.G.cameraOn);
+  if (camOn){
+    btn.classList.add("cam-on");
+    btn.classList.remove("secondary");
+    btn.setAttribute("title", "ปิดโหมดกล้อง");
+    btn.setAttribute("aria-label", "ปิดโหมดกล้อง");
+  } else {
+    btn.classList.remove("cam-on");
+    btn.classList.add("secondary");
+    btn.setAttribute("title", "เปิดโหมดกล้อง");
+    btn.setAttribute("aria-label", "เปิดโหมดกล้อง");
+  }
+}
+function runCountdown(){
+  return new Promise(resolve=>{
+    let n = 3;
+    UI.countdownNum.textContent = n;
+    UI.countdown.classList.add("show");
+    UI.countdownNum.style.animation = "none";
+    void UI.countdownNum.offsetWidth;
+    UI.countdownNum.style.animation = "";
+    G.countdownTimer = setInterval(()=>{
+      n--;
+      if (n > 0){
+        UI.countdownNum.textContent = n;
+        UI.countdownNum.style.animation = "none";
+        void UI.countdownNum.offsetWidth;
+        UI.countdownNum.style.animation = "";
+      } else {
+        clearInterval(G.countdownTimer); G.countdownTimer = null;
+        UI.countdown.classList.remove("show");
+        resolve();
+      }
+    }, 1000);
+  });
+}
+function realStartGame(){
+  G.running = true; G.paused = false;
+  // เอา class game-ended ออก เพื่อโชว์ element เกมคืน
+  document.body.classList.remove("game-ended");
+  G.score = 0; G.hits = 0; G.shots = 0;
+  G.hearts = G.maxHearts;
+  G.time = 120;
+  G.arrows.forEach(a=>a.el.remove()); G.arrows = [];
+  G.aim = { vx:1, vy:0, charged:false };
+  G.drag.active = false;
+  G.poseAimActive = false;
+  bubbleCurX = null; bubbleCurY = null;
+  setHUD();
+  // เคลียร์อีโมจิจบเกมที่อาจค้างจากรอบที่แล้ว
+  clearEmojiRain();
+  // bg ของด่านถูก apply ใน startSequence แล้ว (ตอนกดเลือกด่าน) — ที่นี่แค่กันกรณีเข้ามาจาก Play Again
+  if (!G.selectedBgN) applyRandomGameBackground();
+  hideOverlay(UI.menu); hideOverlay(UI.end); hideOverlay(UI.pause);
+  if (UI.guide) hideOverlay(UI.guide);
+  fitCanvas();
+  requestAnimationFrame(()=>{
+    fitCanvas();
+    positionQuestionBubble();
+  });
+  nextQuestion();
+  G.lastShot = performance.now();
+  G.prevT = performance.now();
+  if(!G.rafId) G.rafId = requestAnimationFrame(loop);
+  startTimer();
+  // เปิด BGM ต่อเนื่อง (ถ้าหยุดอยู่ เช่นเพิ่ง resume จาก pause)
+  const bgmEl = document.getElementById("bgm");
+  if (bgmEl && bgmEl.paused) AudioMgr.play("bgm");
+  // คำอธิบายการยิงธนู: แสดงแค่เกมแรกของเซสชั่น 5 วิ แล้วไม่แสดงอีกเลย
+  if (!G.hintEverShown){
+    G.hintEverShown = true;
+    UI.hint.classList.add("show");
+    setTimeout(()=>UI.hint.classList.remove("show"), 5000);
+  } else {
+    UI.hint.classList.remove("show");
+  }
+}
+function pauseGame(){
+  if(!G.running) return;
+  G.paused = true;
+  G.drag.active = false;
+  G.poseAimActive = false;
+  showOverlay(UI.pause);
+  // ซ่อนคำเตือน + ฟิลเตอร์แดง (ไม่ให้ค้างขณะหยุดเกม)
+  if (UI.zoneWarning) UI.zoneWarning.classList.remove("show");
+  document.body.classList.remove("zone-warn");
+  const bgm = document.getElementById("bgm"); if (bgm) bgm.pause();
+}
+function resumeGame(){
+  G.paused = false;
+  G.drag.active = false;
+  G.poseAimActive = false;
+  hideOverlay(UI.pause);
+  G.lastShot = performance.now();
+  G.prevT = performance.now();
+  // resume bgm
+  const bgmEl = document.getElementById("bgm");
+  if (bgmEl && bgmEl.paused) AudioMgr.play("bgm");
+}
+function endGame(reason){
+  if (!G.running) return;     // กันเรียกซ้ำ
+  G.running = false; G.paused = false;
+  clearInterval(G.timerId);
+  cancelAnimationFrame(G.rafId); G.rafId = null;
+  // ซ่อนคำเตือน + ฟิลเตอร์แดง
+  if (UI.zoneWarning) UI.zoneWarning.classList.remove("show");
+  document.body.classList.remove("zone-warn");
+  // เคลียร์เอลิเมนต์ทุกอย่างบนจอ — ลูกธนู, floater, spark, canvas
+  G.arrows.forEach(a=>{ try{ a.el.remove(); }catch(_){}});
+  G.arrows = [];
+  document.querySelectorAll(".floater, .spark").forEach(n=>n.remove());
+  try{ ctx.clearRect(0,0,UI.canvas.width, UI.canvas.height); }catch(_){}
+  // ซ่อน element ของเกม (HUD/นักธนู/เป้า/โจทย์/ธนูกล้อง) ผ่าน body class
+  document.body.classList.add("game-ended");
+  G.poseAimActive = false;
+  G.drag.active = false;
+  // หยุด BGM ตอนจบเกม เพื่อให้เสียงสรุปคะแนน (sfxWin) ได้ยินชัดเจน
+  // จะถูก resume อัตโนมัติใน realStartGame() เมื่อเริ่มเกมใหม่
+  AudioMgr.stop("bgm");
+  AudioMgr.play("sfxWin");        // win2.mp3
+  UI.endScore.textContent = G.score;
+  UI.endHits.textContent  = G.hits;
+  const acc = G.shots ? Math.round((G.hits/G.shots)*100) : 0;
+  UI.endAcc.textContent = acc + "%";
+
+  let title;
+  let emojiSet;        // ชุดอีโมจิที่จะโปรย ขึ้นกับคะแนน
+  let emojiCount;      // จำนวนชิ้นที่จะโปรย
+  if (reason === "nohearts"){
+    title = "หัวใจหมดแล้ว! 💔";
+    emojiSet = ["💔","😢","🩹","💧"];
+    emojiCount = 18;
+  } else {
+    // จบเพราะหมดเวลา — ตัดสินจากคะแนน
+    if(G.score >= 150){
+      title = "ยอดเยี่ยม! 🎯";
+      emojiSet = ["🎯","🏆","🎉","✨","⭐","🥇","🎊","🌟"];
+      emojiCount = 60;
+    } else if(G.score >= 80){
+      title = "ทำได้ดี! ⭐";
+      emojiSet = ["⭐","🎉","✨","👏","🎊","💫"];
+      emojiCount = 40;
+    } else if(G.score >= 40){
+      title = "พยายามอีกนิด!";
+      emojiSet = ["💪","👍","✨","🌱"];
+      emojiCount = 24;
+    } else {
+      title = "สู้ๆ ลองอีกครั้ง!";
+      emojiSet = ["💪","🌟","😊"];
+      emojiCount = 16;
+    }
+  }
+  UI.endTitle.textContent = title;
+  showOverlay(UI.end);
+  // โปรยอีโมจิทั่วจอ
+  rainEmojis(emojiSet, emojiCount);
+}
+
+/* โปรยอีโมจิทั่วหน้าจอ — ตกจากบน ลอยลงพร้อมหมุน */
+function rainEmojis(symbols, count){
+  // เคลียร์ของเก่า ถ้ามีค้าง
+  document.querySelectorAll(".end-emoji").forEach(n=>n.remove());
+  for (let i=0; i<count; i++){
+    const el = document.createElement("div");
+    el.className = "end-emoji";
+    el.textContent = symbols[Math.floor(Math.random()*symbols.length)];
+    const left = Math.random()*100;                  // 0-100%
+    const size = 22 + Math.random()*30;              // 22-52px
+    const dur  = 2.4 + Math.random()*2.4;            // 2.4-4.8s
+    const delay = Math.random()*1.6;                 // 0-1.6s
+    const drift = (Math.random()-0.5)*80;            // เลื่อนซ้าย/ขวา ±40px
+    const rot   = (Math.random()*720 - 360) + "deg"; // หมุน ±360°
+    el.style.left = left + "vw";
+    el.style.fontSize = size + "px";
+    el.style.setProperty("--drift", drift + "px");
+    el.style.setProperty("--rot", rot);
+    el.style.animationDuration = dur + "s";
+    el.style.animationDelay    = delay + "s";
+    document.body.appendChild(el);
+    // ลบทิ้งหลังตกเสร็จ (กันค้างในหน้าจอ)
+    setTimeout(()=>el.remove(), (dur + delay) * 1000 + 200);
+  }
+}
+function clearEmojiRain(){
+  document.querySelectorAll(".end-emoji").forEach(n=>n.remove());
+}
+
+function restartCleanupKeepCamera(){
+  G.running = false;
+  G.paused = false;
+  G.poseAimActive = false;
+  G.startBusy = false;
+  G.drag.active = false;
+
+  clearInterval(G.timerId);
+  G.timerId = null;
+
+  clearInterval(G.countdownTimer);
+  G.countdownTimer = null;
+
+  cancelAnimationFrame(G.rafId);
+  G.rafId = null;
+
+  G.arrows.forEach(a=>{
+    try{ a.el.remove(); }catch(_){}
+  });
+  G.arrows = [];
+
+  document.querySelectorAll(".floater, .spark").forEach(n=>n.remove());
+
+  ctx.clearRect(0, 0, UI.canvas.width, UI.canvas.height);
+
+  // ไม่หยุด BGM — เล่นต่อเนื่อง
+
+  hideOverlay(UI.pause);
+  hideOverlay(UI.end);
+  hideOverlay(UI.preload);
+  hideOverlay(UI.countdown);
+
+  // สำคัญ: ไม่เรียก window.__stopCamera()
+  // เพื่อให้กดเริ่มเกมใหม่แล้วกล้องยังเปิดอยู่
+}
+
+/* ---------- 14. HARD CLEANUP ---------- */
+function hardCleanup(){
+  G.running = false; G.paused = false; G.poseAimActive = false; G.startBusy = false;
+  G.drag.active = false;
+  clearInterval(G.timerId); G.timerId = null;
+  clearInterval(G.countdownTimer); G.countdownTimer = null;
+  cancelAnimationFrame(G.rafId); G.rafId = null;
+  G.arrows.forEach(a=>{ try{ a.el.remove(); }catch(_){}});
+  G.arrows = [];
+  document.querySelectorAll(".floater, .spark").forEach(n=>n.remove());
+  clearEmojiRain();                       // เคลียร์อีโมจิจบเกม
+  ctx.clearRect(0,0,UI.canvas.width, UI.canvas.height);
+  // ไม่หยุด BGM — เล่นต่อเนื่องระหว่างกลับเมนู
+  hideOverlay(UI.pause); hideOverlay(UI.end); hideOverlay(UI.preload); hideOverlay(UI.countdown);
+  if (UI.guide) hideOverlay(UI.guide);
+  if (UI.zoneWarning) UI.zoneWarning.classList.remove("show");
+  document.body.classList.remove("zone-warn");
+  document.body.classList.remove("game-ended");
+  document.body.classList.remove("topic-mode-text");
+  // เคลียร์พื้นหลังเกม → กลับไปใช้ bg.png ของหน้าเมนู
+  clearGameBackground();
+  G.selectedBgN = null;          // รีเซ็ตเพื่อให้สุ่มใหม่ตอนเข้าด่านครั้งต่อไป
+  // กล้องไม่ปิดอัตโนมัติ — ค้างไว้ตามที่ผู้เล่นเปิดไว้
+}
+function backToMenu(){
+  hardCleanup();
+  showOverlay(UI.menu);
+  // resume BGM ที่ถูกหยุดตอน endGame — ให้เพลงพื้นหลังกลับมาที่หน้าเมนู
+  const bgmEl = document.getElementById("bgm");
+  if (bgmEl && bgmEl.paused && !AudioMgr.isMuted()) AudioMgr.play("bgm");
+}
+
+/* ---------- 15. TOPIC LIST ---------- */
+function renderTopics(){
+  UI.topicList.innerHTML = "";
+  Object.entries(TOPICS).forEach(([key, t])=>{
+    const b = document.createElement("button");
+    b.className = "topic" + (key===G.topicKey ? " active" : "");
+    b.innerHTML = `
+      <div class="emoji">${t.emoji}</div>
+      <div style="flex:1; min-width:0;">
+        <div class="t-title">${t.title}</div>
+      </div>`;
+    // กดที่ด่าน → ตั้ง topic + เริ่มเกมทันที (ไม่ต้องกดปุ่ม "เริ่มเล่น" อีก)
+    b.onclick = ()=>{
+      G.topicKey = key;
+      AudioMgr.play("sfxSelect");
+      startSequence();
+    };
+    UI.topicList.appendChild(b);
+  });
+}
+
+/* ---------- 16. MUTE / FULLSCREEN ---------- */
+function setupMute(){
+  AudioMgr.setMuted(false);
+  const slider = document.getElementById("volSlider");
+  const volContainer = document.getElementById("volControl");
+  const btnVolMute = document.getElementById("btnVolMute");
+  // โหลด volume จาก localStorage
+  let savedVol = 0.6;
+  try{
+    const v = localStorage.getItem("bowGameVol");
+    if (v !== null) savedVol = Math.max(0, Math.min(1, parseFloat(v)));
+  }catch(_){}
+  AudioMgr.setVolume(savedVol);
+  function applyMutedClass(){
+    volContainer?.classList.toggle("muted", AudioMgr.isMuted());
+    UI.btnMute.setAttribute("aria-pressed", String(AudioMgr.isMuted()));
+  }
+  if (slider){
+    slider.value = Math.round(savedVol * 100);
+    slider.style.setProperty("--vol-fill", (savedVol * 100) + "%");
+    slider.addEventListener("input", ()=>{
+      const v = parseInt(slider.value, 10) / 100;
+      AudioMgr.setVolume(v);
+      slider.style.setProperty("--vol-fill", (v * 100) + "%");
+      // ลากจน > 0 ขณะ mute → unmute อัตโนมัติ
+      if (v > 0 && AudioMgr.isMuted()){
+        AudioMgr.setMuted(false);
+        applyMutedClass();
+      }
+      try{ localStorage.setItem("bowGameVol", String(v)); }catch(_){}
+    });
+  }
+  // ปุ่มหลัก: toggle popup (ไม่ mute ทันที — ต้องกดปุ่มเล็กใน popup)
+  UI.btnMute.addEventListener("click", (e)=>{
+    e.stopPropagation();
+    const open = !volContainer.classList.contains("open");
+    volContainer.classList.toggle("open", open);
+    UI.btnMute.setAttribute("aria-expanded", String(open));
+  });
+  // ปุ่มเล็กใน popup: mute/unmute
+  btnVolMute?.addEventListener("click", (e)=>{
+    e.stopPropagation();
+    AudioMgr.setMuted(!AudioMgr.isMuted());
+    applyMutedClass();
+  });
+  // คลิกที่อื่น → ปิด popup
+  document.addEventListener("click", (e)=>{
+    if (!volContainer.contains(e.target)){
+      volContainer.classList.remove("open");
+      UI.btnMute.setAttribute("aria-expanded", "false");
+    }
+  });
+  // กัน popup ดูดคลิกบน slider เอง
+  document.getElementById("volPopup")?.addEventListener("click", (e)=>e.stopPropagation());
+}
+function setupFullscreen(){
+  const fsEnabled = ()=> document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  const isFull   = ()=> document.fullscreenElement || document.webkitFullscreenElement;
+  if (!fsEnabled()){ UI.btnFs.style.display = "none"; return; }
+  UI.btnFs.addEventListener("click", ()=>{
+    if (isFull()){ (document.exitFullscreen||document.webkitExitFullscreen)?.call(document); }
+    else { const el = document.documentElement; (el.requestFullscreen||el.webkitRequestFullscreen)?.call(el); }
+  });
+  const render = ()=>{
+    const on = !!isFull();
+    UI.btnFs.classList.toggle("on", on);
+    UI.btnFs.setAttribute("aria-pressed", String(on));
+  };
+  document.addEventListener("fullscreenchange", render);
+  document.addEventListener("webkitfullscreenchange", render);
+}
+
+/* ---------- 17. BOOT ---------- */
+function boot(){
+  renderTopics();
+  fitCanvas();
+
+  // ล็อก scroll ถาวร (ทั้งเกมเป็นแบบ no-scroll)
+  document.body.classList.add("no-scroll");
+
+  // ── Splash blur จนกว่ารูปสำคัญจะโหลดเสร็จ ──
+  // ใส่ class "loading" → blur ทั้ง splash (bg.png + banner ยังไม่พร้อม)
+  // พอ bg.png โหลดเสร็จ → ใส่ class "bg-ready" (แสดงพื้นหลังเบลอ)
+  // พอ banner.png โหลดเสร็จ → ถอด "loading" (fade เลิกเบลอ แสดง wrap)
+  const splashEl = document.getElementById("splashOverlay");
+  if (splashEl){
+    splashEl.classList.add("loading");
+    const bgImg = new Image();
+    bgImg.onload = bgImg.onerror = ()=> splashEl.classList.add("bg-ready");
+    bgImg.src = "image/bg.png";
+
+    const bannerEl = splashEl.querySelector(".splash-banner");
+    const finishLoading = ()=>{
+      // ถ้า bg ยังไม่ ready (โหลดช้ามาก) ก็ใส่ให้ครบก่อน
+      splashEl.classList.add("bg-ready");
+      // delay 1 frame เพื่อให้ CSS transition รับรู้ state ก่อนถอด
+      requestAnimationFrame(()=> splashEl.classList.remove("loading"));
+    };
+    if (bannerEl){
+      if (bannerEl.complete && bannerEl.naturalWidth > 0){
+        finishLoading();
+      } else {
+        bannerEl.addEventListener("load", finishLoading, {once:true});
+        bannerEl.addEventListener("error", finishLoading, {once:true});
+      }
+    } else {
+      finishLoading();
+    }
+    // กันค้าง — หลัง 4 วินาที ยังไง ๆ ก็ปลดเบลอ
+    setTimeout(finishLoading, 4000);
+  }
+
+  // ── Splash → Menu ──
+  const splash = document.getElementById("splashOverlay");
+  const btnEnter = document.getElementById("btnEnterGame");
+  if (btnEnter){
+    btnEnter.addEventListener("click", ()=>{
+      try{
+        AudioMgr.attachSrc();
+        AudioMgr.play("sfxSelect");
+        // เริ่มเล่นเพลงพื้นหลัง (bgm.mp3) — user gesture แล้ว autoplay ได้
+        AudioMgr.play("bgm");
+      }catch(_){}
+      if (splash) splash.classList.remove("show");
+      showOverlay(UI.menu);
+    }, { once:false });
+  }
+
+  UI.field.addEventListener("mousedown", onDragStart);
+  window.addEventListener("mousemove", onDragMove);
+  window.addEventListener("mouseup", onDragEnd);
+  UI.field.addEventListener("touchstart", onDragStart, {passive:false});
+  window.addEventListener("touchmove", onDragMove, {passive:false});
+  window.addEventListener("touchend", onDragEnd);
+  UI.field.addEventListener("contextmenu", e=>e.preventDefault());
+
+  $("#btnPause").onclick      = ()=> G.paused ? resumeGame() : pauseGame();
+  $("#btnHome").onclick       = backToMenu;
+  $("#btnResume").onclick     = resumeGame;
+  $("#btnRestartPause").onclick = ()=>{ restartCleanupKeepCamera(); startSequence(); };
+  $("#btnMenuPause").onclick  = backToMenu;
+  $("#btnPlayAgain").onclick  = ()=>{ restartCleanupKeepCamera(); startSequence(); };
+  $("#btnMenuEnd").onclick    = backToMenu;
+  $("#btnHow").onclick = ()=>{
+    const wrap = $("#howBoxWrap"); if (wrap) wrap.style.display = "flex";
+    const banner = document.querySelector("#menuOverlay .menu-banner");
+    if (banner) banner.style.visibility = "hidden";
+  };
+  $("#btnHowClose")?.addEventListener("click", ()=>{
+    const wrap = $("#howBoxWrap"); if (wrap) wrap.style.display = "none";
+    const banner = document.querySelector("#menuOverlay .menu-banner");
+    if (banner) banner.style.visibility = "";
+  });
+
+  setupMute();
+  setupFullscreen();
+
+  window.addEventListener("keydown", (e)=>{
+    if(e.code === "Space" && G.running){ e.preventDefault(); G.paused ? resumeGame() : pauseGame(); }
+    if(e.code === "Escape"){ backToMenu(); }
+  });
+
+  let wasRunning = false;
+  document.addEventListener("visibilitychange", ()=>{
+    if (document.hidden){
+      wasRunning = G.running && !G.paused;
+      if (wasRunning) pauseGame();
+    } else {
+      wasRunning = false;
+    }
+  });
+
+  drawAim();
+}
+// expose state ให้ external script เข้าถึง (เช่น pose script)
+window.__game = { G };
+boot();
+</script>
+
+<!-- ========= POSE / CAMERA AIM (MediaPipe Pose Landmarker) ========= -->
+<script type="module">
+/* โหลด MediaPipe แบบ try/catch — ถ้าโหลดไม่ได้ ปุ่มกล้องจะถูก disable
+ * แต่เกมโหมดเมาส์/ทัชต้องเล่นได้ปกติ                                  */
+let PoseLandmarker, FilesetResolver;
+try{
+  const mod = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3");
+  PoseLandmarker = mod.PoseLandmarker;
+  FilesetResolver = mod.FilesetResolver;
+}catch(err){
+  console.warn("[pose] MediaPipe load failed — camera mode disabled:", err);
+  const btn = document.getElementById("btnCam");
+  if (btn){
+    btn.disabled = true;
+    btn.title = "กล้องไม่พร้อมใช้งาน (โหลดโมเดลไม่สำเร็จ)";
+    btn.style.opacity = ".5";
+  }
+}
+
+const video   = document.getElementById("cameraMirror");
+const camCvs  = document.getElementById("camCanvas");
+const camCtx  = camCvs.getContext("2d", { alpha:true });
+const camBtn  = document.getElementById("btnCam");
+
+const DETECT_W = 320;
+const detectCanvas = document.createElement("canvas");
+const detectCtx    = detectCanvas.getContext("2d", { alpha:false });
+
+let landmarker = null;
+let stream = null;
+let CAM_ON = false;
+let raf = 0;
+let starting = false;          // กันกดเปิดซ้ำระหว่างกำลังเปิด
+
+function fitCamCanvas(){
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  camCvs.width  = Math.round(innerWidth  * dpr);
+  camCvs.height = Math.round(innerHeight * dpr);
+  camCvs.style.width  = innerWidth  + "px";
+  camCvs.style.height = innerHeight + "px";
+  camCtx.setTransform(1,0,0,1,0,0);
+  camCtx.scale(dpr,dpr);
+}
+fitCamCanvas();
+window.addEventListener("resize", fitCamCanvas);
+
+async function ensureLandmarker(){
+  if (!PoseLandmarker || !FilesetResolver) throw new Error("MediaPipe not loaded");
+  if (landmarker) return landmarker;
+  const fileset = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
+  );
+  const baseModel = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+  const opts = (delegate)=>({
+    baseOptions:{ modelAssetPath:baseModel, delegate },
+    runningMode:"VIDEO", numPoses:1,
+    minPoseDetectionConfidence:.35,
+    minPosePresenceConfidence:.35,
+    minTrackingConfidence:.35
+  });
+  // ลอง GPU ก่อน (เร็วกว่า/ลดหน่วง) — ถ้าเครื่องไม่รองรับ fallback ไป CPU
+  try{
+    landmarker = await PoseLandmarker.createFromOptions(fileset, opts("GPU"));
+  }catch(gpuErr){
+    console.warn("[pose] GPU delegate failed, fallback to CPU:", gpuErr);
+    landmarker = await PoseLandmarker.createFromOptions(fileset, opts("CPU"));
+  }
+  return landmarker;
+}
+
+function coverCropRect(){
+  const vw = video.videoWidth || 640;
+  const vh = video.videoHeight || 480;
+  const sw = innerWidth, sh = innerHeight;
+  const scale = Math.max(sw/vw, sh/vh);
+  const sW = Math.round(sw/scale), sH = Math.round(sh/scale);
+  const sX = Math.round((vw - sW)/2), sY = Math.round((vh - sH)/2);
+  return { sX, sY, sW, sH, vw, vh, sw, sh };
+}
+
+/* normalized landmark → พิกัด pixel ใน viewport (mirror x ตาม video scaleX(-1)) */
+function landmarkToScreen(lm){
+  const { sX, sY, sW, sH, vw, vh, sw, sh } = coverCropRect();
+  const px = lm.x * vw, py = lm.y * vh;
+  const u = (px - sX) / sW, v = (py - sY) / sH;
+  let x = u * sw, y = v * sh;
+  x = sw - x;                                // mirror
+  return { x, y };
+}
+
+/* ============================================================
+ *  Gesture machine v2 (โหมดกล้อง)
+ *  ─────────────────────────────────────────────────────────
+ *  ระบบ flexible: ไม่ fix ว่าซ้ายหรือขวาเป็นแขนเล็ง
+ *
+ *  ขั้นที่ 1 — ท่าเตรียม (AIM):
+ *    มือที่ "เหยียดออกจากอกได้ระยะ" และไม่ได้ยกถึงศีรษะ = แขนเล็ง
+ *    → ทิศ aim = chest → ปลายมือเล็ง
+ *
+ *  ขั้นที่ 2 — ปล่อย (RELEASE):
+ *    มืออีกข้าง "ยกขึ้นถึง/สูงกว่าศีรษะ" + แขนเล็งยังอยู่ในท่าเตรียม
+ *    → ยิง 1 ลูก
+ *    → ต้องลดมือยิงต่ำกว่าศีรษะ (margin) ก่อน ถึงยิงครั้งต่อไป (edge trigger)
+ *
+ *  เส้นแบ่งโซนเล่น (Z-line):
+ *    ถ้าตำแหน่งอกอยู่ใน "ครึ่งซ้ายของจอ" (ใน image space = ครึ่งขวาเพราะ mirror)
+ *    → ผู้เล่นอยู่ในโซน (cameraInZone = true)
+ *    ถ้าข้ามไป → ซ่อนคันธนู, ขึ้น warning
+ *
+ *  Body scale:
+ *    คำนวณจากความกว้างไหล่ (pixel) — base = 240px
+ * ========================================================== */
+const POINT_DIST_MIN_NORM = 0.18;       // ระยะแขนชี้ออก (normalized)
+const AIM_THROTTLE_MS = 60;
+const INACTIVE_THROTTLE_MS = 300;
+const HEAD_HOLD_MS = 120;
+const RELEASE_RESET_MARGIN = 0.06;
+const HEAD_SMOOTH_ALPHA = 0.25;
+const SHOULDER_BASE_PX = 240;            // ไหล่กว้างเท่านี้ = scale 1.0
+const ZONE_LINE_RATIO = 0.5;             // เส้นแบ่งครึ่งจอ (ผู้เล่นต้องอยู่ "ครึ่งใดครึ่งหนึ่ง")
+let lastAimSent = 0;
+let lastInactiveSent = 0;
+let releaseArmed = true;
+let releaseHoldStart = 0;
+// EMA-smoothed head position (px)
+let headSmoothX = null, headSmoothY = null;
+
+function updateHeadSmooth(rawX, rawY){
+  if (headSmoothX === null){
+    headSmoothX = rawX; headSmoothY = rawY;
+  } else {
+    headSmoothX = headSmoothX + (rawX - headSmoothX) * HEAD_SMOOTH_ALPHA;
+    headSmoothY = headSmoothY + (rawY - headSmoothY) * HEAD_SMOOTH_ALPHA;
+  }
+  if (typeof window.__poseHead === "function"){
+    window.__poseHead(headSmoothX, headSmoothY);
+  }
+}
+function resetHeadSmooth(){
+  headSmoothX = null; headSmoothY = null;
+  if (typeof window.__poseHead === "function") window.__poseHead(null, null);
+}
+
+function sendInactive(){
+  const now = performance.now();
+  if (now - lastInactiveSent < INACTIVE_THROTTLE_MS) return;
+  lastInactiveSent = now;
+  if (typeof window.__poseAim === "function") window.__poseAim(1, 0, false);
+  if (window.__game && window.__game.G){
+    window.__game.G.cameraOriginPx = null;
+    window.__game.G.cameraHandPx = null;
+  }
+  releaseHoldStart = 0;
+  releaseArmed = true;
+  resetHeadSmooth();
+}
+
+function processPose(res){
+  const sw = innerWidth, sh = innerHeight;
+  camCtx.clearRect(0, 0, sw, sh);
+  if (!res?.landmarks?.length){ sendInactive(); return; }
+  const lm = res.landmarks[0];
+const NOSE = lm[0];
+
+// Pose Landmarker ไม่มี landmark คางตรง ๆ แบบ Face Mesh
+// เลยสร้าง "จุดคางประมาณ" จากจมูก โดยดึงลงมาตามระยะหัว-ไหล่
+const LS = lm[11], RS = lm[12], LW = lm[15], RW = lm[16];
+if (!LS || !RS || !LW || !RW || !NOSE){ sendInactive(); return; }
+
+const shoulderMidY = (LS.y + RS.y) / 2;
+const CHIN = {
+  x: NOSE.x,
+  y: NOSE.y + Math.max(0.035, (shoulderMidY - NOSE.y) * 0.22)
+};
+
+// อัพเดทตำแหน่งหัว/กล่องคำถามยังใช้ตำแหน่งจมูกเหมือนเดิม
+// ไม่งั้นกล่องคำถามจะตกลงมาใกล้หน้าเกินไป
+const headRawPx = landmarkToScreen(NOSE);
+updateHeadSmooth(headRawPx.x, headRawPx.y);
+
+  // จุดอก (normalized)
+  const cxN = (LS.x + RS.x) / 2;
+  const cyN = (LS.y + RS.y) / 2;
+  const chestPx = landmarkToScreen({ x:cxN, y:cyN });
+
+  // ────── คำนวณ body scale ──────
+  // ไหล่ซ้าย-ขวาในจอ (px)
+  const lsPx = landmarkToScreen(LS);
+  const rsPx = landmarkToScreen(RS);
+  const shoulderWidthPx = Math.hypot(lsPx.x - rsPx.x, lsPx.y - rsPx.y);
+  const bodyScale = shoulderWidthPx / SHOULDER_BASE_PX;
+
+  // ────── ตรวจ zone (เส้นแบ่งครึ่งจอ) ──────
+  // หลัก: chest อยู่ในครึ่งซ้ายของจอ = OK (เพราะคนยืนซ้าย ยิงเป้าฝั่งขวา)
+  // ถ้า chest ข้ามไปฝั่งขวาเกินครึ่ง → ใกล้เป้าเกินไป
+  const inZone = chestPx.x <= sw * ZONE_LINE_RATIO;
+
+// ────── ตรวจมือแต่ละข้าง ──────
+// มือ "ยกถึงคาง" = wrist.y <= CHIN.y (normalized: y น้อย = สูง)
+const Lup = LW.y <= CHIN.y;
+const Rup = RW.y <= CHIN.y;
+const Lbelow = LW.y >= CHIN.y + RELEASE_RESET_MARGIN;
+const Rbelow = RW.y >= CHIN.y + RELEASE_RESET_MARGIN;
+
+  // ตำแหน่งมือทั้งสองข้างในจอ (px) — ใช้เลือกข้างใกล้เป้า
+  const LWpx = landmarkToScreen(LW);
+  const RWpx = landmarkToScreen(RW);
+
+  // ──────── เลือกแขน aim / release ────────
+  // กฎใหม่: "แขนเล็ง = ข้างที่อยู่ฝั่งใกล้เป้า"
+  // เป้าอยู่ฝั่งขวาของจอ (chest อยู่ฝั่งซ้าย — โซนเล่น) → ทิศใกล้เป้า = X มากกว่า
+  // ต้องมีข้างใดข้างหนึ่งอยู่ "ขวากว่าอก" (wrist.x > chest.x) ถึงจะนับว่าเล็ง
+  // ถ้าทั้งสองอยู่ฝั่งเป้า → เลือกข้างที่ x มากกว่า (ใกล้เป้ากว่า)
+  const Lright = LWpx.x > chestPx.x;
+  const Rright = RWpx.x > chestPx.x;
+  let useLeftAsAim = null;
+  if (Lright && Rright){
+    useLeftAsAim = LWpx.x >= RWpx.x;
+  } else if (Lright){
+    useLeftAsAim = true;
+  } else if (Rright){
+    useLeftAsAim = false;
+  }
+
+  // ถ้าไม่อยู่ในโซน → ไม่เล็ง/ไม่ยิง (แต่ยัง report state + bodyScale)
+  if (!inZone){
+    const now2 = performance.now();
+    if (now2 - lastInactiveSent >= INACTIVE_THROTTLE_MS){
+      lastInactiveSent = now2;
+      if (typeof window.__poseAim === "function"){
+        window.__poseAim(1, 0, false, chestPx.x, chestPx.y, null, null, bodyScale, false);
+      }
+    }
+    releaseHoldStart = 0; releaseArmed = true;
+    drawPoseHud({ chestPx, aiming:false, inZone:false });
+    return;
+  }
+
+  if (useLeftAsAim === null){
+    // ไม่มีแขนเล็ง — ส่ง inactive (ยังคงส่ง chestPx + bodyScale + inZone)
+    const now2 = performance.now();
+    if (now2 - lastInactiveSent >= INACTIVE_THROTTLE_MS){
+      lastInactiveSent = now2;
+      if (typeof window.__poseAim === "function"){
+        window.__poseAim(1, 0, false, chestPx.x, chestPx.y, null, null, bodyScale, true);
+      }
+    }
+    releaseHoldStart = 0; releaseArmed = true;
+    drawPoseHud({ chestPx, aiming:false, inZone:true });
+    return;
+  }
+
+  // มีแขนเล็ง
+  const aimWrist     = useLeftAsAim ? LW : RW;
+  const releaseWrist = useLeftAsAim ? RW : LW;
+  const releaseUp    = useLeftAsAim ? Rup : Lup;
+  const releaseBelow = useLeftAsAim ? Rbelow : Lbelow;
+  const handPx       = landmarkToScreen(aimWrist);
+
+  // ทิศ aim = chest → wrist (ทิศที่แขนชี้จากลำตัว)
+  // เส้นเล็งจะวาดจาก chest ผ่าน wrist ไปยังตัวเล็งเป็น "เส้นเดียวยาว"
+  const dx = handPx.x - chestPx.x;
+  const dy = handPx.y - chestPx.y;
+  const m  = Math.hypot(dx, dy) || 1;
+  const now = performance.now();
+  if (now - lastAimSent >= AIM_THROTTLE_MS){
+    lastAimSent = now;
+    if (typeof window.__poseAim === "function"){
+      window.__poseAim(dx/m, dy/m, true,
+                       chestPx.x, chestPx.y,
+                       handPx.x,  handPx.y,
+                       bodyScale, true);
+    }
+  }
+
+  // ตรวจท่าปล่อย
+  let releaseReady = false;
+  if (releaseUp){
+    releaseReady = true;
+    if (releaseArmed){
+      if (releaseHoldStart === 0) releaseHoldStart = now;
+      if (now - releaseHoldStart >= HEAD_HOLD_MS){
+        releaseArmed = false;
+        releaseHoldStart = 0;
+        if (typeof window.__poseRelease === "function") window.__poseRelease();
+      }
+    }
+  } else {
+    releaseHoldStart = 0;
+    if (releaseBelow) releaseArmed = true;
+  }
+
+drawPoseHud({
+  chestPx, aimHandPx:handPx,
+  aiming:true, inZone:true,
+  releaseHandLM:releaseWrist, chinLM:CHIN, releaseReady,
+  releaseArmed,
+});
+}
+
+function drawPoseHud(opts){
+  const { chestPx, aimHandPx,
+          aiming, inZone,
+          releaseHandLM, chinLM, releaseReady, releaseArmed:armed } = opts;
+  if (!inZone) return;
+
+  // ════════════════════════════════════════════════════
+  //  เส้นเล็งจริงเส้นเดียว (โหมดกล้อง)
+  //  แหล่งข้อมูลเดียว: chest + wrist (จาก MediaPipe)
+  //  ทิศ: chest → wrist  → ต่อไปยังเป้าด้วยระยะยาวๆ
+  //  ลูกธนูออกจาก wrist ในทิศเดียวกัน → ทุกอย่างล็อกแนวเดียว
+  // ════════════════════════════════════════════════════
+// ซ่อนเส้นไกด์เล็งโหมดเปิดกล้อง
+/*
+if (aiming && aimHandPx){
+  const dx0 = aimHandPx.x - chestPx.x;
+  const dy0 = aimHandPx.y - chestPx.y;
+  const mag = Math.hypot(dx0, dy0) || 1;
+  const ux = dx0 / mag, uy = dy0 / mag;
+  const endX = aimHandPx.x + ux * 800;
+  const endY = aimHandPx.y + uy * 800;
+  camCtx.save();
+  camCtx.setLineDash([8, 12]);
+  camCtx.lineWidth = 4;
+  camCtx.strokeStyle = "rgba(226,106,79,85)";
+  camCtx.beginPath();
+  camCtx.moveTo(chestPx.x, chestPx.y);
+  camCtx.lineTo(endX, endY);
+  camCtx.stroke();
+  camCtx.restore();
+}
+*/
+
+// ระบบ release ใช้ "คาง" เป็นเกณฑ์ แต่ซ่อนเส้นอ้างอิงและซ่อนจุดวงกลมมือยิงทั้งหมด
+if (aiming && releaseHandLM && chinLM){
+  // ไม่วาดเส้นคาง
+  // ไม่วาดวงกลมมือยิง
+  // ไม่วาดข้อความแนะนำใกล้มือ
+}
+}
+
+function runLoop(){
+  // throttle detection ~33ms (≈30fps) — ลดโหลดบนเครื่องสเปคต่ำ
+  // pose ไม่ต้องการ 60fps; การ detect ถี่เกินทำให้เครื่องอ่อนหน่วง/เฟรมตก
+  const DETECT_INTERVAL_MS = 33;
+  let lastDetectT = 0;
+  const step = (now)=>{
+    if (!CAM_ON){ raf = 0; return; }
+    if (!video.videoWidth){ raf = requestAnimationFrame(step); return; }
+    const t = now || performance.now();
+    if (t - lastDetectT >= DETECT_INTERVAL_MS){
+      lastDetectT = t;
+      try{
+        const { sX, sY, sW, sH } = coverCropRect();
+        const ratio = (video.videoWidth||640) / (video.videoHeight||480);
+        detectCanvas.width  = DETECT_W;
+        detectCanvas.height = Math.round(DETECT_W / ratio);
+        detectCtx.drawImage(video, sX, sY, sW, sH, 0, 0, detectCanvas.width, detectCanvas.height);
+        const res = landmarker.detectForVideo(detectCanvas, t);
+        processPose(res);
+      }catch(e){ /* swallow per-frame errors เพื่อไม่ให้ loop ตาย */ }
+    }
+    raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+
+async function startCamera(){
+  if (starting || CAM_ON) return;
+  if (!PoseLandmarker){
+    if (camBtn){
+      camBtn.title = "กล้องไม่พร้อมใช้งาน";
+      camBtn.disabled = true;
+    }
+    return;
+  }
+  starting = true;
+  try{
+    if (camBtn) camBtn.disabled = true;
+    await ensureLandmarker();
+    // ถ้ามี stream เดิมที่ยังใช้งานได้ — reuse ไม่ขอ permission ใหม่
+    let needNewStream = true;
+    if (stream){
+      const tracks = stream.getVideoTracks();
+      if (tracks.length > 0 && tracks[0].readyState === "live"){
+        needNewStream = false;
+      } else {
+        try{ stream.getTracks().forEach(t=>t.stop()); }catch(_){}
+        stream = null;
+      }
+    }
+    if (needNewStream){
+      stream = await navigator.mediaDevices.getUserMedia({
+        video:{ width:960, height:540, frameRate:30, facingMode:"user" },
+        audio:false
+      });
+    }
+    video.srcObject = stream;
+    await video.play().catch(()=>{});
+    video.style.display = "block";
+    camCvs.style.display = "block";
+    document.body.classList.add("cam-on");
+    if (camBtn){
+      camBtn.classList.add("on");
+      camBtn.setAttribute("aria-pressed","true");
+      camBtn.title = "ปิดกล้อง";
+    }
+    CAM_ON = true;
+    // sync ไปยัง game state เพื่อให้ bubble positioning รู้ว่าอยู่โหมดกล้อง
+    if (window.__game && window.__game.G) window.__game.G.cameraOn = true;
+    fitCamCanvas();
+    if (!raf) runLoop();
+  }catch(err){
+    console.warn("[camera] start failed:", err);
+    // revert state
+    try{ if (stream){ stream.getTracks().forEach(t=>t.stop()); } }catch(_){}
+    stream = null;
+    CAM_ON = false;
+    video.style.display = "none";
+    camCvs.style.display = "none";
+    document.body.classList.remove("cam-on");
+    if (camBtn){
+      camBtn.classList.remove("on");
+      camBtn.setAttribute("aria-pressed","false");
+      camBtn.title = err?.name === "NotAllowedError"
+        ? "กล้องไม่ได้รับอนุญาต"
+        : "เปิดกล้องไม่สำเร็จ";
+    }
+    if (typeof window.__poseAim === "function") window.__poseAim(1, 0, false);
+  }finally{
+    if (camBtn) camBtn.disabled = false;
+    starting = false;
+  }
+}
+
+function stopCamera(){
+  CAM_ON = false;
+  if (raf){ cancelAnimationFrame(raf); raf = 0; }
+  // ไม่ stop tracks — เก็บ stream ไว้ใช้ครั้งต่อไป (ไม่ต้องขอ permission ซ้ำ)
+  // แค่ pause + ถอด srcObject ออกจาก video
+  try{ video.pause(); }catch(_){}
+  try{ video.srcObject = null; }catch(_){}
+  video.removeAttribute("srcObject");
+  video.style.display = "none";
+  camCvs.style.display = "none";
+  camCtx.clearRect(0, 0, innerWidth, innerHeight);
+  document.body.classList.remove("cam-on");
+  if (camBtn){
+    camBtn.classList.remove("on");
+    camBtn.setAttribute("aria-pressed","false");
+    camBtn.title = "เปิดกล้องเล็งด้วยมือ";
+  }
+  // reset gesture state
+  releaseHoldStart = 0;
+  releaseArmed = true;
+  // reset head smoothing
+  headSmoothX = null; headSmoothY = null;
+  // ปลด pose aim + clear camera origin ทันที — เมาส์/ทัชใช้ได้
+  if (typeof window.__poseAim === "function") window.__poseAim(1, 0, false);
+  // เคลียร์ state ฝั่งเกม + ซ่อน UI
+  if (window.__game && window.__game.G){
+    window.__game.G.cameraOriginPx = null;
+    window.__game.G.cameraHandPx = null;
+    window.__game.G.cameraHeadPx = null;
+    window.__game.G.cameraInZone = true;
+    window.__game.G.cameraOn = false;
+  }
+  const camBow = document.getElementById("camBow");
+  if (camBow){ camBow.classList.remove("show"); camBow.classList.remove("firing"); }
+  const zw = document.getElementById("zoneWarning");
+  if (zw){ zw.classList.remove("show"); }
+}
+
+if (camBtn){
+  camBtn.addEventListener("click", ()=>{
+    if (camBtn.disabled) return;
+    if (!CAM_ON && !stream) startCamera();
+    else stopCamera();
+  });
+}
+window.__toggleCamera = ()=> camBtn && camBtn.click();
+window.__stopCamera   = stopCamera;                    // exposed (สำหรับเรียกเองในอนาคต)
+// ปิด stream + ปล่อยกล้อง เมื่อปิดหน้าเว็บ
+window.addEventListener("pagehide", ()=>{
+  try{ if (stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; } }catch(_){}
+});
+// กล้องไม่ปิดอัตโนมัติแม้สลับ tab/แอป — ปิดเฉพาะเมื่อผู้เล่นกดปุ่มปิดเอง หรือปิดหน้าเว็บ
+</script>
+
+</body>
+</html>
